@@ -1,3 +1,5 @@
+name: reyperseobet-backend
+
 services:
   postgres:
     image: postgres:17-alpine
