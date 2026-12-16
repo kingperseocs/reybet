@@ -13,6 +13,7 @@ import (
 
 	"github.com/joho/godotenv"
 
+	"github.com/kingperseocs/reyperseobet-backend/internal/domain"
 	"github.com/kingperseocs/reyperseobet-backend/internal/platform/postgres"
 	"github.com/kingperseocs/reyperseobet-backend/internal/platform/queue"
 	"github.com/kingperseocs/reyperseobet-backend/internal/repository"
@@ -71,7 +72,11 @@ func run(logger *slog.Logger) error {
 	handler := func(ctx context.Context, msg queue.SettleBetMessage) error {
 		result, err := settlements.SettleBet(ctx, msg.BetID)
 		if err != nil {
-			return err
+			if errors.Is(err, domain.ErrBetNotFound) {
+				// La apuesta no existe: reintentar no sirve, que el consumer lo descarte.
+				return queue.Permanent(err)
+			}
+			return err // cualquier otro error: se reintenta
 		}
 		logger.Info("apuesta procesada", "bet_id", msg.BetID, "status", result.Status, "payout_cents", result.PayoutCents)
 		return nil

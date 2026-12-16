@@ -230,6 +230,11 @@ func (r *SettlementPostgres) SettleBet(ctx context.Context, betID string) (domai
 		var walletID, status string
 		var stakeCents int64
 		if err := dbTx.QueryRow(ctx, lockBetSQL, betID).Scan(&walletID, &stakeCents, &status); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				// Permanente: la apuesta no existe y reintentar no lo va a cambiar.
+				return fmt.Errorf("bloquear apuesta %s: %w", betID, domain.ErrBetNotFound)
+			}
+			// Cualquier otro error (BD caída, timeout...) puede ser transitorio.
 			return fmt.Errorf("bloquear apuesta: %w", err)
 		}
 		if status != string(domain.BetPending) {

@@ -28,6 +28,7 @@ var (
 	ErrUnknownMarket  = errors.New("tipo de mercado desconocido")
 	ErrUnknownOutcome = errors.New("selección desconocida para este mercado")
 	ErrEventNotFound  = errors.New("partido no encontrado")
+	ErrBetNotFound    = errors.New("apuesta no encontrada")
 	ErrResultConflict = errors.New("el partido ya tiene otro resultado registrado o fue cancelado")
 )
 

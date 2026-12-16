@@ -109,9 +109,16 @@ func (c *Consumer) process(workerID int, msg types.Message) {
 	}
 
 	if err := c.handler(ctx, body); err != nil {
+		if IsPermanent(err) {
+			// Reintentar no lo va a arreglar: se registra y se borra, igual que un mensaje inválido.
+			c.logger.Warn("error permanente, el mensaje se descarta",
+				"worker", workerID, "bet_id", body.BetID, "error", err)
+			c.delete(ctx, msg)
+			return
+		}
 		c.logger.Error("no se pudo procesar el mensaje, se reintentará",
 			"worker", workerID, "bet_id", body.BetID, "error", err)
-		return // NO se borra SQS lo volverá a entregar
+		return // NO se borra: SQS lo volverá a entregar
 	}
 
 	c.delete(ctx, msg)
