@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/domain"
+	"github.com/kingperseocs/reybet/services/betting/internal/domain"
 )
 
 // fakeSettlementRepo simula la base de datos.

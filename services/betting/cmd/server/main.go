@@ -14,13 +14,13 @@ import (
 
 	"github.com/joho/godotenv"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/handler"
-	"github.com/kingperseocs/reyperseobet-backend/internal/platform/password"
-	"github.com/kingperseocs/reyperseobet-backend/internal/platform/postgres"
-	"github.com/kingperseocs/reyperseobet-backend/internal/platform/queue"
-	"github.com/kingperseocs/reyperseobet-backend/internal/platform/token"
-	"github.com/kingperseocs/reyperseobet-backend/internal/repository"
-	"github.com/kingperseocs/reyperseobet-backend/internal/service"
+	"github.com/kingperseocs/reybet/services/betting/internal/handler"
+	"github.com/kingperseocs/reybet/services/betting/internal/platform/password"
+	"github.com/kingperseocs/reybet/services/betting/internal/platform/postgres"
+	"github.com/kingperseocs/reybet/services/betting/internal/platform/queue"
+	"github.com/kingperseocs/reybet/services/betting/internal/platform/token"
+	"github.com/kingperseocs/reybet/services/betting/internal/repository"
+	"github.com/kingperseocs/reybet/services/betting/internal/service"
 )
 
 func main() {

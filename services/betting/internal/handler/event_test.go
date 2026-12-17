@@ -10,7 +10,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/domain"
+	"github.com/kingperseocs/reybet/services/betting/internal/domain"
 )
 
 // fakeEventService devuelve los partidos indicados y guarda el limit que recibió.

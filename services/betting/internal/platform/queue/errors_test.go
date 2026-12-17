@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/platform/queue"
+	"github.com/kingperseocs/reybet/services/betting/internal/platform/queue"
 )
 
 var errBase = errors.New("apuesta no encontrada")

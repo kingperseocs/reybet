@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/domain"
+	"github.com/kingperseocs/reybet/services/betting/internal/domain"
 )
 
 type ticketSelectionResponse struct {

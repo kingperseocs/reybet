@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/domain"
-	"github.com/kingperseocs/reyperseobet-backend/internal/service"
+	"github.com/kingperseocs/reybet/services/betting/internal/domain"
+	"github.com/kingperseocs/reybet/services/betting/internal/service"
 )
 
 // UserRegisterer es lo que el handler necesita del servicio.

@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/platform/token"
+	"github.com/kingperseocs/reybet/services/betting/internal/platform/token"
 )
 
 // jwksProvider es lo único que este handler necesita: alguien que entregue las claves públicas.

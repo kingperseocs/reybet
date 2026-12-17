@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/service"
+	"github.com/kingperseocs/reybet/services/betting/internal/service"
 )
 
 // @Controlador

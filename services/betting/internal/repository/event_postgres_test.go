@@ -6,7 +6,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/repository"
+	"github.com/kingperseocs/reybet/services/betting/internal/repository"
 )
 
 func TestEventPostgres_ListUpcoming(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/domain"
+	"github.com/kingperseocs/reybet/services/betting/internal/domain"
 )
 
 // aqui puras consultas

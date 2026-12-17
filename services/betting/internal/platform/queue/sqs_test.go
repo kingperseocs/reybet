@@ -13,7 +13,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/platform/queue"
+	"github.com/kingperseocs/reybet/services/betting/internal/platform/queue"
 )
 
 // newTestQueue crea una cola nueva solo para este test y la borra al final.

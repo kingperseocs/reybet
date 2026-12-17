@@ -10,8 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/domain"
-	"github.com/kingperseocs/reyperseobet-backend/internal/repository"
+	"github.com/kingperseocs/reybet/services/betting/internal/domain"
+	"github.com/kingperseocs/reybet/services/betting/internal/repository"
 )
 
 // eventIDOf devuelve el id del partido de un testMatch.

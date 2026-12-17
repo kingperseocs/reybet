@@ -1,4 +1,4 @@
-module github.com/kingperseocs/reyperseobet-backend
+module github.com/kingperseocs/reybet/services/betting
 
 go 1.26.3
 

@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/domain"
+	"github.com/kingperseocs/reybet/services/betting/internal/domain"
 )
 
 // EventService e slo que el hanlder necesita del catálogo de partidos

@@ -7,8 +7,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/domain"
-	"github.com/kingperseocs/reyperseobet-backend/internal/repository"
+	"github.com/kingperseocs/reybet/services/betting/internal/domain"
+	"github.com/kingperseocs/reybet/services/betting/internal/repository"
 )
 
 func TestUserPostgres_CreaUsuarioConBilletera(t *testing.T) {

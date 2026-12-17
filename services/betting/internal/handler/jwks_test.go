@@ -8,7 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/platform/token"
+	"github.com/kingperseocs/reybet/services/betting/internal/platform/token"
 )
 
 type fakeJWKSProvider struct{ set token.JWKSet }

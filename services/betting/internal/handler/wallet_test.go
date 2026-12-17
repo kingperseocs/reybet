@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/domain"
+	"github.com/kingperseocs/reybet/services/betting/internal/domain"
 )
 
 // fakeWalletService registra qué operación se llamó y devuelve el error indicado.

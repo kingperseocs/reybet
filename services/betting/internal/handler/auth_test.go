@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/service"
+	"github.com/kingperseocs/reybet/services/betting/internal/service"
 )
 
 // fakeAuthenticator devuelve siempre el resultado y el error que le indiquemos.

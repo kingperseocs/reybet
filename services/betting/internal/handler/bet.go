@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/domain"
+	"github.com/kingperseocs/reybet/services/betting/internal/domain"
 )
 
 // BetService es lo que el handler necesita del servicio de apuestas.

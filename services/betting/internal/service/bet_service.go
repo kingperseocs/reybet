@@ -2,7 +2,7 @@ package service
 
 import (
 	"context"
-	"github.com/kingperseocs/reyperseobet-backend/internal/domain"
+	"github.com/kingperseocs/reybet/services/betting/internal/domain"
 )
 
 // BetRepository es lo que el servicio necesita para registrar apuestas.

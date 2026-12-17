@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/domain"
+	"github.com/kingperseocs/reybet/services/betting/internal/domain"
 )
 
 func TestCursor_IdaYVuelta(t *testing.T) {

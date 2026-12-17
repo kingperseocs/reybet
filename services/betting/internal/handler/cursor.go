@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/domain"
+	"github.com/kingperseocs/reybet/services/betting/internal/domain"
 )
 
 // errInvalidCursor se devuelve cuando el cursor que envía el cliente no es válido

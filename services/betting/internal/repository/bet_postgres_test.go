@@ -9,8 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/kingperseocs/reyperseobet-backend/internal/domain"
-	"github.com/kingperseocs/reyperseobet-backend/internal/repository"
+	"github.com/kingperseocs/reybet/services/betting/internal/domain"
+	"github.com/kingperseocs/reybet/services/betting/internal/repository"
 )
 
 // testMatch es un partido de prueba con su mercado 1X2.
