@@ -133,6 +133,7 @@ func run(logger *slog.Logger) error {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", handler.HealthCheck)
+	mux.HandleFunc("GET /.well-known/jwks.json", handler.JWKS(tokens, logger))
 	mux.HandleFunc("POST /users", userHandler.Register)
 	mux.HandleFunc("POST /auth/login", authHandler.Login)
 	//---
