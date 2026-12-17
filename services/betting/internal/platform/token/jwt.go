@@ -15,7 +15,7 @@ import (
 // No se dice el motivo exacto a propósito: así un atacante no aprende qué falló.
 var ErrInvalidToken = errors.New("token inválido o venció")
 
-const issuer = "reyperseobet-backend"
+const issuer = "reybet"
 
 // minKeyBits es el tamaño mínimo aceptado para la clave RSA.
 const minKeyBits = 2048

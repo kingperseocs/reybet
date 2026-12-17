@@ -6,7 +6,7 @@ set -euo pipefail
 # 1) La DLQ primero: la cola principal necesita su ARN.
 #    MessageRetentionPeriod=1209600 → 14 días (el máximo), para tener tiempo de revisar.
 DLQ_URL=$(awslocal sqs create-queue \
-  --queue-name reyperseobet-settlements-dlq \
+  --queue-name reybet-settlements-dlq \
   --attributes MessageRetentionPeriod=1209600 \
   --query QueueUrl --output text)
 
@@ -27,7 +27,7 @@ EOF
 
 # 4) La cola principal, con la política de redrive.
 awslocal sqs create-queue \
-  --queue-name reyperseobet-settlements \
+  --queue-name reybet-settlements \
   --attributes file:///tmp/settlements-attrs.json
 
-echo "colas creadas: reyperseobet-settlements -> DLQ reyperseobet-settlements-dlq (maxReceiveCount=5)"
+echo "colas creadas: reybet-settlements -> DLQ reybet-settlements-dlq (maxReceiveCount=5)"

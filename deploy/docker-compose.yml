@@ -1,25 +1,26 @@
-name: reyperseobet-backend
+name: reybet
 
 services:
   postgres:
     image: postgres:17-alpine
-    container_name: reyperseobet-postgres
+    container_name: reybet-postgres
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: admin
-      POSTGRES_DB: reyperseobet
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: betting
     ports:
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d reyperseobet"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d betting"]
       interval: 5s
       timeout: 3s
       retries: 10
+
   localstack:
     image: localstack/localstack:2026.11.2
-    container_name: reyperseobet-localstack
+    container_name: reybet-localstack
     ports:
       - "4566:4566"
     environment:
@@ -32,7 +33,6 @@ services:
       retries: 10
     volumes:
       - ./localstack/init/ready.d:/etc/localstack/init/ready.d
-
 
 volumes:
   pgdata:
