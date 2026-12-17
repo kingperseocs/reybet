@@ -1,190 +1,185 @@
-# ⚽ ReyPerseoBet API
+# reyperseobet-backend
 
 [![CI](https://github.com/kingperseocs/reyperseobet-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/kingperseocs/reyperseobet-backend/actions/workflows/ci.yml)
+![Go](https://img.shields.io/badge/Go-1.22%2B-00ADD8?logo=go&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
+![AWS SQS](https://img.shields.io/badge/AWS%20SQS-LocalStack-FF9900?logo=amazonsqs&logoColor=white)
 
-API backend de una plataforma de apuestas deportivas, inspirada en las casas de apuestas peruanas. Está escrita en **Go** con **PostgreSQL** y se construye por etapas: empieza como un monolito y evolucionará hacia un sistema distribuido.
+Backend de una **casa de apuestas deportivas** escrito en Go, inspirado en las casas de apuestas peruanas.
+Es un proyecto de portafolio que evoluciona por fases: de un **monolito modular** a un **sistema distribuido** con mensajería y, más adelante, microservicios en AWS.
 
-> Proyecto de aprendizaje y portafolio. No maneja dinero real.
-
-## Qué hace hoy
-
-- Registro de usuarios con validaciones (DNI, email, celular peruano, mayoría de edad).
-- Login con JWT.
-- Billetera en soles (PEN) creada automáticamente al registrarse.
-- Depósitos protegidos contra cobros duplicados (idempotencia) y concurrencia.
-- Historial de movimientos (ledger) que siempre cuadra con el saldo.
-
-## Qué tendrá
-
-- Consulta de saldo e historial de movimientos.
-- Retiros.
-- Eventos deportivos, cuotas y apuestas (simples y combinadas).
-- Liquidación automática de apuestas con colas (AWS SQS).
-- Cuotas en tiempo real.
-- Despliegue en AWS con CI/CD.
+> Todos los datos de ejemplo (usuarios, DNI, teléfonos) son ficticios.
 
 ---
 
-## Requisitos
+## Qué hace
 
-| Herramienta | Para qué |
+- **Usuarios y autenticación:** registro con validaciones peruanas (DNI de 8 dígitos, celular que empieza con 9, mayoría de edad) y login con **JWT**.
+- **Billetera con ledger:** depósitos, retiros y movimientos. Cada operación queda registrada en un libro contable *append-only*: el saldo nunca se edita "a mano".
+- **Partidos y cuotas:** mercados `match_result` (1X2) y `total_goals_2_5` (más/menos de 2.5 goles).
+- **Apuestas simples y combinadas:** con *snapshot* de la cuota; si cambió entre que el usuario la vio y apostó, responde `409 odds_changed`.
+- **Liquidación asíncrona:** al registrar el resultado de un partido, la API encola las apuestas en **SQS** y un **worker** con un pool de goroutines las paga.
+
+---
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    C[Cliente / Postman] -->|HTTP + JWT| API[API<br/>cmd/server]
+    ADM[Admin] -->|POST /events/:id/result<br/>X-Admin-Key| API
+    API -->|SQL| DB[(PostgreSQL)]
+    API -->|1 mensaje por apuesta<br/>bet_id| Q[[SQS<br/>reyperseobet-settlements]]
+    Q -->|long polling| W[Worker<br/>cmd/worker<br/>pool de goroutines]
+    W -->|SettleBet<br/>1 transacción por apuesta| DB
+    Q -.->|5 intentos fallidos| DLQ[[DLQ<br/>reyperseobet-settlements-dlq]]
+```
+
+### Capas (dentro de cada binario)
+
+```
+handler  →  service  →  repository  →  PostgreSQL
+   │           │             │
+   └───────────┴─────────────┴──▶ domain (entidades, reglas y errores; no depende de nadie)
+```
+
+- **domain:** reglas de negocio puras (`NewBet`, `ResolveSelection`, `SettleBet`…), sin base de datos ni HTTP. Se prueban con tests de tabla.
+- **service:** casos de uso. Depende de **interfaces** que define él mismo, así que se prueba con *fakes*.
+- **repository:** SQL con `pgx`. Traduce los errores de la base de datos a errores del dominio (`pgx.ErrNoRows` → `domain.ErrBetNotFound`).
+- **handler:** HTTP con `net/http` de la biblioteca estándar (ruteo de Go 1.22). Traduce los errores del dominio a códigos HTTP.
+
+---
+
+## Flujo de liquidación
+
+1. El admin registra el resultado: `POST /events/{id}/result` con `{"home_score": 2, "away_score": 0}`.
+2. **Etapa 1, en la API, en una sola transacción:** bloquea el partido (`SELECT … FOR UPDATE`), lo marca `finished` y resuelve cada selección (`won` / `lost` / `void`).
+3. La API busca las apuestas `pending` del partido y publica **un mensaje por apuesta** en SQS. El mensaje lleva solo el `bet_id`: el worker relee el estado desde la base de datos, que es la fuente de verdad.
+4. Responde **`202 Accepted`** con `{"queued": N, "failed_to_send": []}`. Todavía no pagó nada, pero respondió al instante, haya 1 apuesta o 50 000.
+5. **Etapa 2, en el worker:** lee la cola con *long polling* y reparte los mensajes entre N goroutines. Cada apuesta se liquida en **su propia transacción**.
+6. Si sale bien, el worker borra el mensaje (`DeleteMessage`). Si falla, no lo borra y SQS lo vuelve a entregar.
+
+---
+
+## Decisiones técnicas
+
+| Problema | Solución |
 |---|---|
-| [Go 1.26+](https://go.dev/dl/) | Compilar y ejecutar la API |
-| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Levantar PostgreSQL |
-| [golang-migrate](https://github.com/golang-migrate/migrate) | Crear las tablas |
-| [Task](https://taskfile.dev/) | Atajos de comandos (`task run`, `task test`...) |
-
-Instala `golang-migrate` y `Task` con Go:
-
-```bash
-go install -tags "postgres" github.com/golang-migrate/migrate/v4/cmd/migrate@latest
-go install github.com/go-task/task/v3/cmd/task@latest
-```
-
-Comprueba que quedaron instalados:
-
-```bash
-migrate -version
-task --version
-```
-
-> Si no se reconocen los comandos, agrega la carpeta `bin` de Go a tu `PATH` (la ves con `go env GOPATH`) y abre una terminal nueva.
+| Errores de redondeo con dinero | Montos en **céntimos** (`int64`) y cuotas en **milésimas** (`2.100` → `2100`). Nunca `float`. El redondeo siempre es hacia abajo |
+| Doble cobro si el cliente reintenta | Header **`Idempotency-Key`** en depósitos, retiros y apuestas |
+| Saldo inconsistente | **Ledger append-only**: cada movimiento guarda `balance_after_cents`. Las correcciones son movimientos nuevos, nunca se editan los viejos |
+| Dos operaciones sobre el mismo saldo | Transacciones con `SELECT … FOR UPDATE` |
+| SQS entrega *al menos una vez* (puede repetir) | **Consumidor idempotente**, con 3 capas: el estado del partido, el estado `pending` de la apuesta y una clave **UNIQUE** `bet_win:<id>` en el ledger. Aunque llegue el mismo mensaje dos veces, se paga una sola |
+| Picos de carga al terminar un partido | La cola absorbe el pico. El worker procesa a su ritmo, con **backpressure**: un canal sin buffer hace que el lector solo tome un mensaje cuando hay una goroutine libre |
+| Un worker se cuelga procesando | Timeout de procesamiento de **25 s**, menor que el *visibility timeout* de **30 s**. Así el worker se rinde antes de que SQS entregue el mismo mensaje a otro |
+| Mensajes que fallan para siempre (*poison messages*) | **Dead Letter Queue**: tras 5 intentos, SQS mueve el mensaje a una cola aparte para revisarlo, sin perderlo |
+| Reintentos inútiles | Errores **permanentes vs. transitorios**: si la apuesta no existe, el worker la marca con `queue.Permanent(err)` y se descarta al primer intento. Los errores de red o de base de datos sí se reintentan |
+| Apagar el worker sin dejar pagos a medias | **Graceful shutdown**: con Ctrl+C deja de leer, cierra el canal y espera (`sync.WaitGroup`) a que las goroutines terminen |
+| Fuerza bruta sobre la clave de admin | Comparación en tiempo constante (`subtle.ConstantTimeCompare`) |
+| Filtrar datos sensibles | El `password_hash` nunca sale en respuestas ni en el JWT. Los secretos viven en `.env` (ignorado por git) y en GitHub Secrets |
 
 ---
 
-## Cómo arrancar el proyecto
+## Stack
 
-### 1. Clonar el repositorio
+- **Go 1.22+**, con `net/http` y `log/slog` de la biblioteca estándar
+- **PostgreSQL 17** con `pgx/v5` (pool y transacciones) y **golang-migrate**
+- **AWS SDK for Go v2** (SQS) + **LocalStack** para emularlo en local y en el CI
+- **Docker Compose**, **Taskfile** y **GitHub Actions**
 
-```bash
-git clone https://github.com/kingperseocs/reyperseobet-backend.git
-cd reyperseobet-backend
+---
+
+## Estructura
+
+```
+cmd/
+  server/              API HTTP
+  worker/              worker de liquidación (consume SQS)
+internal/
+  domain/              entidades, reglas de negocio y errores
+  service/             casos de uso
+  repository/          acceso a PostgreSQL
+  handler/             HTTP: rutas, middlewares (JWT, admin key) y JSON
+  platform/
+    postgres/          pool de conexiones
+    queue/             cliente SQS: publisher, consumer y errores permanentes
+    token/             JWT
+    password/          hash de contraseñas
+migrations/            migraciones SQL
+localstack/init/       script que crea las colas (y la DLQ) al arrancar LocalStack
+docs/postman/          colección de Postman con el flujo completo
 ```
 
-### 2. Crear el archivo `.env`
+---
 
-Copia el archivo de ejemplo:
+## Cómo levantarlo
+
+**Requisitos:** Go 1.22+, Docker, [Task](https://taskfile.dev), [golang-migrate](https://github.com/golang-migrate/migrate) y una cuenta gratuita de [LocalStack](https://app.localstack.cloud) (plan Hobby) para obtener tu auth token.
 
 ```bash
-# Linux / macOS
+# 1. Variables de entorno: copia el ejemplo y completa tus valores
 cp .env.example .env
+#    JWT_SECRET y ADMIN_API_KEY: mínimo 32 caracteres
+#    LOCALSTACK_AUTH_TOKEN: tu token de LocalStack (nunca lo subas al repo)
 
-# Windows (PowerShell)
-Copy-Item .env.example .env
-```
+# 2. PostgreSQL + LocalStack (el script crea la cola y la DLQ)
+docker compose up -d
 
-Abre `.env` y completa los valores. Para desarrollo local, el usuario y la contraseña de Postgres son los del `docker-compose.yml` (`postgres` / `admin`):
+# 3. Migraciones (usa el DATABASE_URL de tu .env)
+migrate -path migrations -database "$DATABASE_URL" up
 
-```env
-APP_ENV=development
-HTTP_PORT=8080
-DATABASE_URL=postgres://postgres:xxx@localhost:5433/reyperseobet?sslmode=disable
-TEST_DATABASE_URL=
-sslmode=disable
-JWT_SECRET=
-```
-
-> `JWT_SECRET` debe tener **al menos 32 caracteres**; si no, la API no arranca.
-
-### 3. Encender PostgreSQL con Docker
-
-Con Docker Desktop abierto:
-
-```bash
-task db:up
-```
-
-Espera unos segundos y verifica que esté listo:
-
-```bash
-docker compose ps
-```
-
-La columna `STATUS` debe decir **`healthy`**.
-
-> Postgres queda expuesto en el puerto **5433** de tu PC, para no chocar con otro Postgres instalado localmente.
-
-### 4. Crear las tablas
-
-```bash
-task migrate:up
-```
-
-### 5. Levantar la API
-
-```bash
+# 4. API y worker, en dos terminales
 task run
+task worker
 ```
 
-Verás en la terminal:
+### Tests
+
+```bash
+task check        # formato, go vet y tests unitarios
+task test:queue   # tests de integración de SQS (necesita LocalStack encendido)
+```
+
+El **CI** corre dos jobs en paralelo en cada push: `test` (unitarios + integración con PostgreSQL) y `queue` (integración real con SQS sobre LocalStack, con `-race`).
+
+---
+
+## Endpoints
+
+| Método | Ruta | Auth | Descripción |
+|---|---|---|---|
+| `GET` | `/health` | — | Estado del servicio |
+| `POST` | `/users` | — | Registro |
+| `POST` | `/auth/login` | — | Login, devuelve `access_token` |
+| `GET` | `/wallets/me` | JWT | Mi billetera y saldo |
+| `POST` | `/wallets/{id}/deposits` | JWT + `Idempotency-Key` | Depósito |
+| `POST` | `/wallets/{id}/withdrawals` | JWT + `Idempotency-Key` | Retiro |
+| `GET` | `/wallets/me/transactions` | JWT | Movimientos (paginación por cursor) |
+| `GET` | `/events` | — | Partidos abiertos con mercados y cuotas |
+| `POST` | `/bets` | JWT + `Idempotency-Key` | Apostar (simple o combinada) |
+| `GET` | `/bets/me` | JWT | Mis apuestas (`?status=`, paginación por cursor) |
+| `POST` | `/events/{id}/result` | `X-Admin-Key` | Registrar resultado y encolar la liquidación (`202`) |
+
+Los errores siguen un formato único:
 
 ```json
-{"level":"INFO","msg":"servidor HTTP escuchando","addr":"[::]:8080","env":"development"}
+{ "error": { "code": "odds_changed", "message": "..." } }
 ```
 
-Comprueba que responde:
+### Probarlo con Postman
 
-```bash
-curl http://localhost:8080/health
-```
-
-Para detener la API, presiona `Ctrl + C`.
+Importa `docs/postman/reyperseobet-backend.postman_collection.json`. Las peticiones están ordenadas (registro → login → billetera → depósito → partidos → apuesta → resultado → verificación) y **guardan solas** el token y los ids en variables. Antes de correrla, pon tu `ADMIN_API_KEY` en la variable `adminKey`.
 
 ---
 
-## Tests
+## Roadmap
 
-**Tests unitarios** (no necesitan Docker):
-
-```bash
-task test
-```
-
-**Tests de integración** (contra PostgreSQL real). La primera vez, crea la base de datos de tests:
-
-```bash
-docker exec reyperseobet-postgres psql -U postgres -c "CREATE DATABASE reyperseobet_test;"
-```
-
-Y después, cada vez que quieras ejecutarlos:
-
-```bash
-task test:integration
-```
+- [x] **Fase 1:** usuarios, JWT, billetera con ledger, migraciones, CI
+- [x] **Fase 2:** partidos, cuotas, apuestas simples y combinadas, liquidación
+- [x] **Fase 3:** liquidación asíncrona con SQS, worker pool, DLQ, errores permanentes, CI con LocalStack
+- [ ] **Fase 4:** microservicios (identity, wallet, betting, catalog), JWT RS256 con JWKS, gRPC, patrón **Saga** + **Outbox**, base NoSQL para el catálogo
+- [ ] **Fase 5:** despliegue en AWS
 
 ---
 
-## Comandos disponibles
-
-| Comando | Qué hace |
-|---|---|
-| `task` | Lista todos los comandos |
-| `task db:up` | Enciende PostgreSQL |
-| `task db:stop` | Apaga PostgreSQL (los datos se conservan) |
-| `task migrate:up` | Aplica las migraciones pendientes |
-| `task migrate:down` | Revierte la última migración |
-| `task migrate:create -- nombre` | Crea una migración nueva |
-| `task run` | Levanta la API |
-| `task test` | Tests unitarios |
-| `task test:integration` | Tests de integración |
-
----
-
-## Endpoints disponibles
-
-| Método | Ruta | Requiere token |
-|---|---|---|
-| `GET` | `/health` | No |
-| `POST` | `/users` | No |
-| `POST` | `/auth/login` | No |
-| `POST` | `/wallets/{id}/deposits` | Sí (`Authorization: Bearer <token>`) |
-| `GET` | `/wallets/me` | Sí (`Authorization: Bearer <token>`) |
-| `POST` | `/wallets/{id}/withdrawals` | Sí (`Authorization: Bearer <token>`) |
-| `GET` | `/wallets/me/transactions` | Sí (`Authorization: Bearer <token>`) |
-| `POST` | `/bets` | Sí |
-| `GET` | `/events` | No |
-| `GET` | `/bets/me` | Sí |
-| `GET`  | `/events`              | No |
-| `POST` | `/events/{id}/result`  | Admin (`X-Admin-Key`) |
-| `POST` | `/bets`                | Sí |
-| `GET`  | `/bets/me`             | Sí |
+Hecho por **Rey Perseo Cárdenas Sánchez** · Lima, Perú
