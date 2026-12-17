@@ -55,9 +55,13 @@ func run(logger *slog.Logger) error {
 		return errors.New("DARABASE_URL es Obligatorio")
 	}
 
-	jwtSecret := os.Getenv("JWT_SECRET")
-	if jwtSecret == "" {
-		return errors.New("JWT_SECRET es obligatorio")
+	jwtKeyPath := os.Getenv("JWT_PRIVATE_KEY_PATH")
+	if jwtKeyPath == "" {
+		return errors.New("JWT_PRIVATE_KEY_PATH es obligatoria (genera la clave con: go run ./cmd/keygen)")
+	}
+	jwtKeyID := os.Getenv("JWT_KEY_ID")
+	if jwtKeyID == "" {
+		return errors.New("JWT_KEY_ID es obligatoria")
 	}
 	adminKey := os.Getenv("ADMIN_API_KEY")
 	if adminKey != "" && len(adminKey) < 32 {
@@ -86,10 +90,11 @@ func run(logger *slog.Logger) error {
 
 	hasher := password.NewBcryptHasher(12)
 
-	tokens, err := token.NewJWTManager(jwtSecret, 15*time.Minute)
+	privateKey, err := token.LoadPrivateKey(jwtKeyPath)
 	if err != nil {
 		return err
 	}
+	tokens, err := token.NewJWTManager(privateKey, jwtKeyID, 15*time.Minute)
 
 	dummyHash, err := hasher.Hash("contraseña-que-nadie-usaparaparaigualartiempos")
 	if err != nil {
