@@ -133,3 +133,20 @@ jobs:
       - name: Logs de LocalStack (solo si algo falló)
         if: failure()
         run: docker logs localstack
+    # ---------------------------------------------------------------
+  # Job 3: el contrato OpenAPI es válido
+  # ---------------------------------------------------------------
+  openapi:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validar openapi.yaml
+        run: npx --yes @redocly/cli@2.95.1 lint api/openapi.yaml --config api/redocly.yaml
