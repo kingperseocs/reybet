@@ -1,0 +1,12 @@
+# Reglas del linter de OpenAPI (Redocly). Se parte de las recomendadas y se ajustan
+# las que no aplican a este proyecto.
+extends:
+  - recommended
+
+rules:
+  # Es un proyecto de portafolio sin licencia definida todavía.
+  info-license: off
+  # El servidor documentado es el de desarrollo local a propósito.
+  no-server-example.com: off
+  # /health y /.well-known/jwks.json no tienen respuestas de error 4xx.
+  operation-4xx-response: off
