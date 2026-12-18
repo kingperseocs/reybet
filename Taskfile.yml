@@ -1,9 +1,13 @@
 version: "3"
 
-dotenv: [".env"]
+# Variables de entorno del servicio betting (DATABASE_URL, JWT_*, SETTLEMENT_QUEUE_URL...).
+# La ruta es relativa a este Taskfile, que está en la raíz del repo.
+dotenv: ["services/betting/.env"]
 
 vars:
+  BETTING: services/betting
   MIGRATIONS_DIR: migrations
+  COMPOSE: docker compose -f deploy/docker-compose.yml
 
 tasks:
   default:
@@ -12,76 +16,103 @@ tasks:
       - task --list
     silent: true
 
+  # ---------------- Infraestructura (Postgres + LocalStack) ----------------
+  infra:up:
+    desc: Levanta PostgreSQL y LocalStack
+    cmds:
+      - "{{.COMPOSE}} up -d"
+
+  infra:stop:
+    desc: Detiene la infraestructura (los datos se conservan)
+    cmds:
+      - "{{.COMPOSE}} stop"
+
+  infra:ps:
+    desc: Estado de los contenedores
+    cmds:
+      - "{{.COMPOSE}} ps"
+
+  # ---------------- Servicio betting ----------------
   run:
-    desc: Levanta la API
+    desc: Levanta la API de betting
+    dir: "{{.BETTING}}"
     cmds:
       - go run ./cmd/server
 
-  db:up:
-    desc: Levanta PostgreSQL en Docker
+  worker:
+    desc: Levanta el worker de liquidación (lee la cola de SQS)
+    dir: "{{.BETTING}}"
     cmds:
-      - docker compose up -d
+      - go run ./cmd/worker
 
-  db:stop:
-    desc: Detiene PostgreSQL (los datos se conservan)
+  keygen:
+    desc: Genera el par de claves RSA para firmar los JWT
+    dir: "{{.BETTING}}"
     cmds:
-      - docker compose stop
+      - go run ./cmd/keygen
 
+  # ---------------- Migraciones ----------------
   migrate:create:
     desc: "Crea una migración nueva. Uso: task migrate:create -- nombre"
+    dir: "{{.BETTING}}"
     cmds:
       - migrate create -ext sql -dir {{.MIGRATIONS_DIR}} -seq {{.CLI_ARGS}}
 
   migrate:up:
     desc: Aplica las migraciones pendientes
+    dir: "{{.BETTING}}"
     cmds:
       - migrate -path {{.MIGRATIONS_DIR}} -database "$DATABASE_URL" up
 
   migrate:down:
     desc: Revierte la última migración
+    dir: "{{.BETTING}}"
     cmds:
       - migrate -path {{.MIGRATIONS_DIR}} -database "$DATABASE_URL" down 1
-      
+
   migrate:force:
     desc: "Corrige el estado dirty. Uso: task migrate:force -- VERSION"
+    dir: "{{.BETTING}}"
     cmds:
       - migrate -path {{.MIGRATIONS_DIR}} -database "$DATABASE_URL" force {{.CLI_ARGS}}
 
+  # ---------------- Calidad y tests ----------------
+  fmt:
+    desc: Formatea todo el código
+    dir: "{{.BETTING}}"
+    cmds:
+      - gofmt -w .
+
   test:
-    desc: Ejecuta todos los tests
+    desc: Ejecuta los tests unitarios
+    dir: "{{.BETTING}}"
     cmds:
       - go test ./... -v
-  
+
   test:migrate:
     desc: Aplica las migraciones a la base de datos de tests
+    dir: "{{.BETTING}}"
     cmds:
       - migrate -path {{.MIGRATIONS_DIR}} -database "$TEST_DATABASE_URL" up
 
   test:integration:
-    desc: Ejecuta los tests de integración contra Postgres
+    desc: Tests de integración contra Postgres
     deps: [test:migrate]
+    dir: "{{.BETTING}}"
     cmds:
       - go test -tags=integration -count=1 -v ./internal/repository/...
-  
-  fmt:
-    desc: Formatea todo el código
+
+  test:queue:
+    desc: Tests de integración de SQS (necesita LocalStack encendido)
+    dir: "{{.BETTING}}"
     cmds:
-      - gofmt -w .
-  
+      - go test -tags=integration -count=1 -v ./internal/platform/queue/...
+
   check:
     desc: Lo mismo que revisa el CI (ejecútalo antes de hacer push)
+    dir: "{{.BETTING}}"
     cmds:
       - gofmt -w .
       - go vet ./...
       - go vet -tags=integration ./...
       - task: test
-  
-  test:queue:
-    desc: Tests de integración de SQS (necesita LocalStack encendido)
-    cmds:
-      - go test -tags=integration -count=1 -v ./internal/platform/queue/...
-  
-  worker:
-    desc: Levanta el worker de liquidación (lee la cola de SQS)
-    cmds:
-      - go run ./cmd/worker

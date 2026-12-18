@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
 
+# Todos los comandos "run" se ejecutan dentro del servicio betting.
+defaults:
+  run:
+    working-directory: services/betting
+
 jobs:
   # ---------------------------------------------------------------
   # Job 1: formato, vet, tests unitarios y de integración con Postgres
@@ -18,17 +23,17 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: reyperseobet_test
+          POSTGRES_DB: betting_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d reyperseobet_test"
+          --health-cmd "pg_isready -U postgres -d betting_test"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
 
     env:
-      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/reyperseobet_test?sslmode=disable
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/betting_test?sslmode=disable
 
     steps:
       - name: Descargar el código
@@ -37,7 +42,8 @@ jobs:
       - name: Instalar Go
         uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version-file: services/betting/go.mod
+          cache-dependency-path: services/betting/go.sum
 
       - name: Revisar el formato
         run: |
@@ -86,7 +92,8 @@ jobs:
       - name: Instalar Go
         uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version-file: services/betting/go.mod
+          cache-dependency-path: services/betting/go.sum
 
       - name: Levantar LocalStack
         env:

@@ -1,12 +1,12 @@
-# reyperseobet-backend
+# reybet
 
-[![CI](https://github.com/kingperseocs/reyperseobet-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/kingperseocs/reyperseobet-backend/actions/workflows/ci.yml)
+[![CI](https://github.com/kingperseocs/reybet/actions/workflows/ci.yml/badge.svg)](https://github.com/kingperseocs/reybet/actions/workflows/ci.yml)
 ![Go](https://img.shields.io/badge/Go-1.22%2B-00ADD8?logo=go&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 ![AWS SQS](https://img.shields.io/badge/AWS%20SQS-LocalStack-FF9900?logo=amazonsqs&logoColor=white)
 
 Backend de una **casa de apuestas deportivas** escrito en Go, inspirado en las casas de apuestas peruanas.
-Es un proyecto de portafolio que evoluciona por fases: de un **monolito modular** a un **sistema distribuido** con mensajería y, más adelante, microservicios en AWS.
+Es un proyecto de portafolio que evoluciona por fases: de un **monolito modular** a un **sistema distribuido** con mensajería y, más adelante, microservicios en AWS. Está organizado como **monorepo**: cada servicio vive en `services/` con su propio módulo de Go.
 
 > Todos los datos de ejemplo (usuarios, DNI, teléfonos) son ficticios.
 
@@ -14,7 +14,7 @@ Es un proyecto de portafolio que evoluciona por fases: de un **monolito modular*
 
 ## Qué hace
 
-- **Usuarios y autenticación:** registro con validaciones peruanas (DNI de 8 dígitos, celular que empieza con 9, mayoría de edad) y login con **JWT**.
+- **Usuarios y autenticación:** registro con validaciones peruanas (DNI de 8 dígitos, celular que empieza con 9, mayoría de edad) y login con **JWT RS256**. La clave pública se publica en `/.well-known/jwks.json` para que otros servicios verifiquen los tokens sin compartir secretos.
 - **Billetera con ledger:** depósitos, retiros y movimientos. Cada operación queda registrada en un libro contable *append-only*: el saldo nunca se edita "a mano".
 - **Partidos y cuotas:** mercados `match_result` (1X2) y `total_goals_2_5` (más/menos de 2.5 goles).
 - **Apuestas simples y combinadas:** con *snapshot* de la cuota; si cambió entre que el usuario la vio y apostó, responde `409 odds_changed`.
@@ -26,13 +26,13 @@ Es un proyecto de portafolio que evoluciona por fases: de un **monolito modular*
 
 ```mermaid
 flowchart LR
-    C[Cliente / Postman] -->|HTTP + JWT| API[API<br/>cmd/server]
+    C[Cliente / Postman] -->|HTTP + JWT| API[betting API<br/>cmd/server]
     ADM[Admin] -->|POST /events/:id/result<br/>X-Admin-Key| API
     API -->|SQL| DB[(PostgreSQL)]
-    API -->|1 mensaje por apuesta<br/>bet_id| Q[[SQS<br/>reyperseobet-settlements]]
+    API -->|1 mensaje por apuesta<br/>bet_id| Q[[SQS<br/>reybet-settlements]]
     Q -->|long polling| W[Worker<br/>cmd/worker<br/>pool de goroutines]
     W -->|SettleBet<br/>1 transacción por apuesta| DB
-    Q -.->|5 intentos fallidos| DLQ[[DLQ<br/>reyperseobet-settlements-dlq]]
+    Q -.->|5 intentos fallidos| DLQ[[DLQ<br/>reybet-settlements-dlq]]
 ```
 
 ### Capas (dentro de cada binario)
@@ -76,6 +76,8 @@ handler  →  service  →  repository  →  PostgreSQL
 | Reintentos inútiles | Errores **permanentes vs. transitorios**: si la apuesta no existe, el worker la marca con `queue.Permanent(err)` y se descarta al primer intento. Los errores de red o de base de datos sí se reintentan |
 | Apagar el worker sin dejar pagos a medias | **Graceful shutdown**: con Ctrl+C deja de leer, cierra el canal y espera (`sync.WaitGroup`) a que las goroutines terminen |
 | Fuerza bruta sobre la clave de admin | Comparación en tiempo constante (`subtle.ConstantTimeCompare`) |
+| Compartir un secreto entre servicios para validar tokens | **JWT RS256**: la clave privada firma y la pública verifica. Cada token lleva un `kid` (permite rotar claves) y la pública se publica como **JWKS** |
+| Ataque de confusión de algoritmo (token HS256 firmado con la clave pública) | El servidor solo acepta `RS256` (`WithValidMethods`); hay un test que lo comprueba |
 | Filtrar datos sensibles | El `password_hash` nunca sale en respuestas ni en el JWT. Los secretos viven en `.env` (ignorado por git) y en GitHub Secrets |
 
 ---
@@ -92,22 +94,29 @@ handler  →  service  →  repository  →  PostgreSQL
 ## Estructura
 
 ```
-cmd/
-  server/              API HTTP
-  worker/              worker de liquidación (consume SQS)
-internal/
-  domain/              entidades, reglas de negocio y errores
-  service/             casos de uso
-  repository/          acceso a PostgreSQL
-  handler/             HTTP: rutas, middlewares (JWT, admin key) y JSON
-  platform/
-    postgres/          pool de conexiones
-    queue/             cliente SQS: publisher, consumer y errores permanentes
-    token/             JWT
-    password/          hash de contraseñas
-migrations/            migraciones SQL
-localstack/init/       script que crea las colas (y la DLQ) al arrancar LocalStack
-docs/postman/          colección de Postman con el flujo completo
+services/
+  betting/                 servicio de apuestas (módulo Go propio)
+    cmd/
+      server/              API HTTP
+      worker/              worker de liquidación (consume SQS)
+      keygen/              genera el par de claves RSA para los JWT
+    internal/
+      domain/              entidades, reglas de negocio y errores
+      service/             casos de uso
+      repository/          acceso a PostgreSQL
+      handler/             HTTP: rutas, middlewares (JWT, admin key), JWKS y JSON
+      platform/
+        postgres/          pool de conexiones
+        queue/             cliente SQS: publisher, consumer y errores permanentes
+        token/             JWT RS256 y JWKS
+        password/          hash de contraseñas (bcrypt)
+    migrations/            migraciones SQL
+deploy/
+  docker-compose.yml       PostgreSQL + LocalStack
+  localstack/init/         script que crea las colas (y la DLQ) al arrancar LocalStack
+docs/postman/              colección de Postman con el flujo completo
+go.work                    une los módulos Go del monorepo
+Taskfile.yml               tareas para levantar, migrar y probar todo
 ```
 
 ---
@@ -117,18 +126,21 @@ docs/postman/          colección de Postman con el flujo completo
 **Requisitos:** Go 1.22+, Docker, [Task](https://taskfile.dev), [golang-migrate](https://github.com/golang-migrate/migrate) y una cuenta gratuita de [LocalStack](https://app.localstack.cloud) (plan Hobby) para obtener tu auth token.
 
 ```bash
-# 1. Variables de entorno: copia el ejemplo y completa tus valores
-cp .env.example .env
-#    JWT_SECRET y ADMIN_API_KEY: mínimo 32 caracteres
-#    LOCALSTACK_AUTH_TOKEN: tu token de LocalStack (nunca lo subas al repo)
+# 1. Variables de entorno: copia los ejemplos y completa tus valores
+cp deploy/.env.example deploy/.env                     # LOCALSTACK_AUTH_TOKEN y POSTGRES_PASSWORD
+cp services/betting/.env.example services/betting/.env # DATABASE_URL, ADMIN_API_KEY (mín. 32 caracteres)...
+#    Ninguno de los .env se sube al repo.
 
-# 2. PostgreSQL + LocalStack (el script crea la cola y la DLQ)
-docker compose up -d
+# 2. Claves RSA para firmar los JWT (quedan en services/betting/keys/, ignorada por git)
+task keygen
 
-# 3. Migraciones (usa el DATABASE_URL de tu .env)
-migrate -path migrations -database "$DATABASE_URL" up
+# 3. PostgreSQL + LocalStack (el script crea la cola y la DLQ)
+task infra:up
 
-# 4. API y worker, en dos terminales
+# 4. Migraciones
+task migrate:up
+
+# 5. API y worker, en dos terminales
 task run
 task worker
 ```
@@ -136,8 +148,9 @@ task worker
 ### Tests
 
 ```bash
-task check        # formato, go vet y tests unitarios
-task test:queue   # tests de integración de SQS (necesita LocalStack encendido)
+task check             # formato, go vet y tests unitarios
+task test:integration  # tests de integración contra PostgreSQL (base betting_test)
+task test:queue        # tests de integración de SQS (necesita LocalStack encendido)
 ```
 
 El **CI** corre dos jobs en paralelo en cada push: `test` (unitarios + integración con PostgreSQL) y `queue` (integración real con SQS sobre LocalStack, con `-race`).
@@ -149,6 +162,7 @@ El **CI** corre dos jobs en paralelo en cada push: `test` (unitarios + integraci
 | Método | Ruta | Auth | Descripción |
 |---|---|---|---|
 | `GET` | `/health` | — | Estado del servicio |
+| `GET` | `/.well-known/jwks.json` | — | Clave pública para verificar los JWT (JWKS) |
 | `POST` | `/users` | — | Registro |
 | `POST` | `/auth/login` | — | Login, devuelve `access_token` |
 | `GET` | `/wallets/me` | JWT | Mi billetera y saldo |
@@ -168,7 +182,7 @@ Los errores siguen un formato único:
 
 ### Probarlo con Postman
 
-Importa `docs/postman/reyperseobet-backend.postman_collection.json`. Las peticiones están ordenadas (registro → login → billetera → depósito → partidos → apuesta → resultado → verificación) y **guardan solas** el token y los ids en variables. Antes de correrla, pon tu `ADMIN_API_KEY` en la variable `adminKey`.
+Importa `docs/postman/reybet.postman_collection.json`. Las peticiones están ordenadas (registro → login → billetera → depósito → partidos → apuesta → resultado → verificación) y **guardan solas** el token y los ids en variables. Antes de correrla, pon tu `ADMIN_API_KEY` en la variable `adminKey`.
 
 ---
 
@@ -177,7 +191,14 @@ Importa `docs/postman/reyperseobet-backend.postman_collection.json`. Las peticio
 - [x] **Fase 1:** usuarios, JWT, billetera con ledger, migraciones, CI
 - [x] **Fase 2:** partidos, cuotas, apuestas simples y combinadas, liquidación
 - [x] **Fase 3:** liquidación asíncrona con SQS, worker pool, DLQ, errores permanentes, CI con LocalStack
-- [ ] **Fase 4:** microservicios (identity, wallet, betting, catalog), JWT RS256 con JWKS, gRPC, patrón **Saga** + **Outbox**, base NoSQL para el catálogo
+- [ ] **Fase 4:** microservicios
+  - [x] JWT RS256 con `kid` y endpoint JWKS
+  - [x] Monorepo (`services/`, `go.work`, `deploy/`)
+  - [ ] Contrato OpenAPI + Swagger UI
+  - [ ] wallet como servicio (gRPC, base de datos propia)
+  - [ ] identity en Spring Boot (Spring Security)
+  - [ ] Saga + Outbox entre betting y wallet
+  - [ ] catalog con MongoDB
 - [ ] **Fase 5:** despliegue en AWS
 
 ---
