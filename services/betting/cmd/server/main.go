@@ -14,6 +14,7 @@ import (
 
 	"github.com/joho/godotenv"
 
+	"github.com/kingperseocs/reybet/services/betting/api"
 	"github.com/kingperseocs/reybet/services/betting/internal/handler"
 	"github.com/kingperseocs/reybet/services/betting/internal/platform/password"
 	"github.com/kingperseocs/reybet/services/betting/internal/platform/postgres"
@@ -134,6 +135,8 @@ func run(logger *slog.Logger) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", handler.HealthCheck)
 	mux.HandleFunc("GET /.well-known/jwks.json", handler.JWKS(tokens, logger))
+	mux.HandleFunc("GET /openapi.yaml", handler.OpenAPISpec(api.OpenAPISpec, logger))
+	mux.HandleFunc("GET /docs", handler.SwaggerUI(logger))
 	mux.HandleFunc("POST /users", userHandler.Register)
 	mux.HandleFunc("POST /auth/login", authHandler.Login)
 	//---

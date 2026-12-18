@@ -576,10 +576,6 @@ components:
       properties:
         error:
           $ref: "#/components/schemas/ErrorDetail"
-      example:
-        error:
-          code: insufficient_funds
-          message: saldo insuficiente
     ErrorDetail:
       type: object
       required: [code, message]
