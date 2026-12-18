@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "reyperseobet-backend",
+    "name": "reybet",
     "description": "Flujo E2E en orden: registro → login → billetera → depósito → partidos → apuesta → resultado (SQS + worker) → verificación.\n\nAntes de correr: pon tu ADMIN_API_KEY en la variable adminKey (pestaña Variables). No la guardes si vas a exportar/compartir la colección.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -44,6 +44,41 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"status 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.2 JWKS (clave pública)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/.well-known/jwks.json",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                ".well-known",
+                "jwks.json"
+              ]
+            },
+            "description": "Clave pública para verificar los JWT RS256. Es pública: no necesita token.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"publica al menos una clave RSA\", () => pm.expect(j.keys[0].kty).to.eql(\"RSA\"));",
+                  "pm.test(\"solo la parte pública (sin d, p, q)\", () => pm.expect(j.keys[0]).to.not.have.any.keys(\"d\",\"p\",\"q\"));"
                 ]
               }
             }
