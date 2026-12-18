@@ -90,6 +90,7 @@ func (h *UserHandler) Register(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, h.logger, http.StatusCreated, userResponse{
 		ID:           user.ID,
 		DocumentType: string(user.DocumentType),
+		FirstName:    user.FirstName,
 		LastName:     user.LastName,
 		Email:        user.Email,
 		Status:       string(user.Status),
