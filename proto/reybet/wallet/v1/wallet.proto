@@ -1,0 +1,98 @@
+syntax = "proto3";
+
+// Contrato del servicio wallet: el dueño del dinero de reybet.
+// Lo usan otros servicios (por ejemplo betting) por gRPC; los usuarios no lo llaman directo.
+package reybet.wallet.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/kingperseocs/reybet/proto/gen/go/reybet/wallet/v1;walletv1";
+
+// WalletService mueve dinero en la billetera de un usuario. Toda operación queda en el ledger.
+//
+// Errores (códigos de estado gRPC):
+//   - INVALID_ARGUMENT:    datos inválidos (monto <= 0, tipo sin especificar, clave vacía...).
+//   - NOT_FOUND:           el usuario no tiene billetera.
+//   - FAILED_PRECONDITION: saldo insuficiente para un débito.
+//   - ALREADY_EXISTS:      la idempotency_key ya se usó con OTROS datos.
+service WalletService {
+  // GetWallet devuelve la billetera del usuario con su saldo actual.
+  rpc GetWallet(GetWalletRequest) returns (GetWalletResponse);
+
+  // Debit saca dinero (por ejemplo, el monto de una apuesta).
+  // Es idempotente: repetir la misma idempotency_key devuelve el movimiento original.
+  rpc Debit(DebitRequest) returns (DebitResponse);
+
+  // Credit agrega dinero (por ejemplo, el premio o la devolución de una apuesta).
+  // Es idempotente: repetir la misma idempotency_key devuelve el movimiento original.
+  rpc Credit(CreditRequest) returns (CreditResponse);
+}
+
+// Wallet es la billetera de un usuario. Los montos van en céntimos.
+message Wallet {
+  string id = 1;
+  string user_id = 2;
+  string currency = 3;
+  int64 balance_cents = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+// TransactionType es el motivo de un movimiento del ledger.
+enum TransactionType {
+  // Valor por defecto de proto3: si llega, es un error del cliente.
+  TRANSACTION_TYPE_UNSPECIFIED = 0;
+  TRANSACTION_TYPE_DEPOSIT = 1;
+  TRANSACTION_TYPE_WITHDRAWAL = 2;
+  TRANSACTION_TYPE_BET_STAKE = 3;
+  TRANSACTION_TYPE_BET_WIN = 4;
+  TRANSACTION_TYPE_BET_REFUND = 5;
+}
+
+// Transaction es un movimiento del ledger (append-only: nunca se edita).
+message Transaction {
+  string id = 1;
+  string wallet_id = 2;
+  TransactionType type = 3;
+  // Positivo si entra dinero, negativo si sale.
+  int64 amount_cents = 4;
+  int64 balance_after_cents = 5;
+  // Qué originó el movimiento, por ejemplo el id de la apuesta.
+  string reference_id = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message GetWalletRequest {
+  string user_id = 1;
+}
+
+message GetWalletResponse {
+  Wallet wallet = 1;
+}
+
+message DebitRequest {
+  string user_id = 1;
+  // Siempre positivo: wallet lo guarda como salida (negativo) en el ledger.
+  int64 amount_cents = 2;
+  TransactionType type = 3;
+  string reference_id = 4;
+  string idempotency_key = 5;
+}
+
+message DebitResponse {
+  Transaction transaction = 1;
+  // true si la idempotency_key ya se había usado y se devolvió el movimiento original.
+  bool replayed = 2;
+}
+
+message CreditRequest {
+  string user_id = 1;
+  int64 amount_cents = 2;
+  TransactionType type = 3;
+  string reference_id = 4;
+  string idempotency_key = 5;
+}
+
+message CreditResponse {
+  Transaction transaction = 1;
+  bool replayed = 2;
+}

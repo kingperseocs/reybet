@@ -31,7 +31,19 @@ tasks:
     desc: Estado de los contenedores
     cmds:
       - "{{.COMPOSE}} ps"
+  
+  # ---------------- Contratos gRPC ----------------
+  proto:lint:
+    desc: Revisa el estilo de los .proto
+    dir: proto
+    cmds:
+      - buf lint
 
+  proto:gen:
+    desc: Genera el código Go a partir de los .proto
+    dir: proto
+    cmds:
+      - buf generate
   # ---------------- Servicio betting ----------------
   run:
     desc: Levanta la API de betting

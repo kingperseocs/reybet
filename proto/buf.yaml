@@ -1,0 +1,13 @@
+# Configuración de buf para los contratos gRPC de reybet.
+version: v2
+
+modules:
+  - path: .
+
+lint:
+  use:
+    - STANDARD
+
+breaking:
+  use:
+    - FILE

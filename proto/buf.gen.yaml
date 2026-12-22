@@ -1,0 +1,12 @@
+# Qué código genera "buf generate" a partir de los .proto.
+version: v2
+
+plugins:
+  # Los message y enum → structs de Go (wallet.pb.go)
+  - local: protoc-gen-go
+    out: gen/go
+    opt: paths=source_relative
+  # Los service → interfaz del servidor y cliente gRPC (wallet_grpc.pb.go)
+  - local: protoc-gen-go-grpc
+    out: gen/go
+    opt: paths=source_relative
