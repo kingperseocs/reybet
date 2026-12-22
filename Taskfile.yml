@@ -62,6 +62,13 @@ tasks:
     dir: "{{.BETTING}}"
     cmds:
       - go run ./cmd/keygen
+  
+  # ---------------- Servicio wallet ----------------
+  wallet:run:
+    desc: Levanta el servidor gRPC de wallet (puerto 9090)
+    dir: services/wallet
+    cmds:
+      - go run ./cmd/server
 
   # ---------------- Migraciones ----------------
   migrate:create:
