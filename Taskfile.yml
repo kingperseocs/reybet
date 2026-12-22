@@ -69,6 +69,20 @@ tasks:
     dir: services/wallet
     cmds:
       - go run ./cmd/server
+  
+  wallet:migrate:up:
+    desc: Aplica las migraciones de wallet
+    dir: services/wallet
+    dotenv: [".env"]
+    cmds:
+      - migrate -path migrations -database "$DATABASE_URL" up
+
+  wallet:test:migrate:
+    desc: Aplica las migraciones de wallet a su base de tests
+    dir: services/wallet
+    dotenv: [".env"]
+    cmds:
+      - migrate -path migrations -database "$TEST_DATABASE_URL" up
 
   # ---------------- Migraciones ----------------
   migrate:create:
