@@ -603,6 +603,218 @@ func (x *CreditResponse) GetReplayed() bool {
 	return false
 }
 
+type CreateWalletRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateWalletRequest) Reset() {
+	*x = CreateWalletRequest{}
+	mi := &file_reybet_wallet_v1_wallet_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateWalletRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateWalletRequest) ProtoMessage() {}
+
+func (x *CreateWalletRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_reybet_wallet_v1_wallet_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateWalletRequest.ProtoReflect.Descriptor instead.
+func (*CreateWalletRequest) Descriptor() ([]byte, []int) {
+	return file_reybet_wallet_v1_wallet_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *CreateWalletRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+type CreateWalletResponse struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Wallet *Wallet                `protobuf:"bytes,1,opt,name=wallet,proto3" json:"wallet,omitempty"`
+	// false si la billetera ya existía (llamada repetida).
+	Created       bool `protobuf:"varint,2,opt,name=created,proto3" json:"created,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateWalletResponse) Reset() {
+	*x = CreateWalletResponse{}
+	mi := &file_reybet_wallet_v1_wallet_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateWalletResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateWalletResponse) ProtoMessage() {}
+
+func (x *CreateWalletResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_reybet_wallet_v1_wallet_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateWalletResponse.ProtoReflect.Descriptor instead.
+func (*CreateWalletResponse) Descriptor() ([]byte, []int) {
+	return file_reybet_wallet_v1_wallet_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *CreateWalletResponse) GetWallet() *Wallet {
+	if x != nil {
+		return x.Wallet
+	}
+	return nil
+}
+
+func (x *CreateWalletResponse) GetCreated() bool {
+	if x != nil {
+		return x.Created
+	}
+	return false
+}
+
+type ListTransactionsRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// Cantidad máxima de movimientos por página (por defecto 20, máximo 100).
+	PageSize int32 `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// El next_page_token de la página anterior; vacío para la primera página.
+	PageToken     string `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTransactionsRequest) Reset() {
+	*x = ListTransactionsRequest{}
+	mi := &file_reybet_wallet_v1_wallet_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTransactionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTransactionsRequest) ProtoMessage() {}
+
+func (x *ListTransactionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_reybet_wallet_v1_wallet_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTransactionsRequest.ProtoReflect.Descriptor instead.
+func (*ListTransactionsRequest) Descriptor() ([]byte, []int) {
+	return file_reybet_wallet_v1_wallet_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ListTransactionsRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *ListTransactionsRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListTransactionsRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListTransactionsResponse struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Transactions []*Transaction         `protobuf:"bytes,1,rep,name=transactions,proto3" json:"transactions,omitempty"`
+	// Vacío si no hay más páginas.
+	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTransactionsResponse) Reset() {
+	*x = ListTransactionsResponse{}
+	mi := &file_reybet_wallet_v1_wallet_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTransactionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTransactionsResponse) ProtoMessage() {}
+
+func (x *ListTransactionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_reybet_wallet_v1_wallet_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTransactionsResponse.ProtoReflect.Descriptor instead.
+func (*ListTransactionsResponse) Descriptor() ([]byte, []int) {
+	return file_reybet_wallet_v1_wallet_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ListTransactionsResponse) GetTransactions() []*Transaction {
+	if x != nil {
+		return x.Transactions
+	}
+	return nil
+}
+
+func (x *ListTransactionsResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
 var File_reybet_wallet_v1_wallet_proto protoreflect.FileDescriptor
 
 const file_reybet_wallet_v1_wallet_proto_rawDesc = "" +
@@ -645,18 +857,33 @@ const file_reybet_wallet_v1_wallet_proto_rawDesc = "" +
 	"\x0fidempotency_key\x18\x05 \x01(\tR\x0eidempotencyKey\"m\n" +
 	"\x0eCreditResponse\x12?\n" +
 	"\vtransaction\x18\x01 \x01(\v2\x1d.reybet.wallet.v1.TransactionR\vtransaction\x12\x1a\n" +
-	"\breplayed\x18\x02 \x01(\bR\breplayed*\xd1\x01\n" +
+	"\breplayed\x18\x02 \x01(\bR\breplayed\".\n" +
+	"\x13CreateWalletRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\"b\n" +
+	"\x14CreateWalletResponse\x120\n" +
+	"\x06wallet\x18\x01 \x01(\v2\x18.reybet.wallet.v1.WalletR\x06wallet\x12\x18\n" +
+	"\acreated\x18\x02 \x01(\bR\acreated\"n\n" +
+	"\x17ListTransactionsRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1b\n" +
+	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x03 \x01(\tR\tpageToken\"\x85\x01\n" +
+	"\x18ListTransactionsResponse\x12A\n" +
+	"\ftransactions\x18\x01 \x03(\v2\x1d.reybet.wallet.v1.TransactionR\ftransactions\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken*\xd1\x01\n" +
 	"\x0fTransactionType\x12 \n" +
 	"\x1cTRANSACTION_TYPE_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18TRANSACTION_TYPE_DEPOSIT\x10\x01\x12\x1f\n" +
 	"\x1bTRANSACTION_TYPE_WITHDRAWAL\x10\x02\x12\x1e\n" +
 	"\x1aTRANSACTION_TYPE_BET_STAKE\x10\x03\x12\x1c\n" +
 	"\x18TRANSACTION_TYPE_BET_WIN\x10\x04\x12\x1f\n" +
-	"\x1bTRANSACTION_TYPE_BET_REFUND\x10\x052\xfc\x01\n" +
+	"\x1bTRANSACTION_TYPE_BET_REFUND\x10\x052\xc6\x03\n" +
 	"\rWalletService\x12T\n" +
 	"\tGetWallet\x12\".reybet.wallet.v1.GetWalletRequest\x1a#.reybet.wallet.v1.GetWalletResponse\x12H\n" +
 	"\x05Debit\x12\x1e.reybet.wallet.v1.DebitRequest\x1a\x1f.reybet.wallet.v1.DebitResponse\x12K\n" +
-	"\x06Credit\x12\x1f.reybet.wallet.v1.CreditRequest\x1a .reybet.wallet.v1.CreditResponseBGZEgithub.com/kingperseocs/reybet/proto/gen/go/reybet/wallet/v1;walletv1b\x06proto3"
+	"\x06Credit\x12\x1f.reybet.wallet.v1.CreditRequest\x1a .reybet.wallet.v1.CreditResponse\x12]\n" +
+	"\fCreateWallet\x12%.reybet.wallet.v1.CreateWalletRequest\x1a&.reybet.wallet.v1.CreateWalletResponse\x12i\n" +
+	"\x10ListTransactions\x12).reybet.wallet.v1.ListTransactionsRequest\x1a*.reybet.wallet.v1.ListTransactionsResponseBGZEgithub.com/kingperseocs/reybet/proto/gen/go/reybet/wallet/v1;walletv1b\x06proto3"
 
 var (
 	file_reybet_wallet_v1_wallet_proto_rawDescOnce sync.Once
@@ -671,39 +898,49 @@ func file_reybet_wallet_v1_wallet_proto_rawDescGZIP() []byte {
 }
 
 var file_reybet_wallet_v1_wallet_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_reybet_wallet_v1_wallet_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_reybet_wallet_v1_wallet_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_reybet_wallet_v1_wallet_proto_goTypes = []any{
-	(TransactionType)(0),          // 0: reybet.wallet.v1.TransactionType
-	(*Wallet)(nil),                // 1: reybet.wallet.v1.Wallet
-	(*Transaction)(nil),           // 2: reybet.wallet.v1.Transaction
-	(*GetWalletRequest)(nil),      // 3: reybet.wallet.v1.GetWalletRequest
-	(*GetWalletResponse)(nil),     // 4: reybet.wallet.v1.GetWalletResponse
-	(*DebitRequest)(nil),          // 5: reybet.wallet.v1.DebitRequest
-	(*DebitResponse)(nil),         // 6: reybet.wallet.v1.DebitResponse
-	(*CreditRequest)(nil),         // 7: reybet.wallet.v1.CreditRequest
-	(*CreditResponse)(nil),        // 8: reybet.wallet.v1.CreditResponse
-	(*timestamppb.Timestamp)(nil), // 9: google.protobuf.Timestamp
+	(TransactionType)(0),             // 0: reybet.wallet.v1.TransactionType
+	(*Wallet)(nil),                   // 1: reybet.wallet.v1.Wallet
+	(*Transaction)(nil),              // 2: reybet.wallet.v1.Transaction
+	(*GetWalletRequest)(nil),         // 3: reybet.wallet.v1.GetWalletRequest
+	(*GetWalletResponse)(nil),        // 4: reybet.wallet.v1.GetWalletResponse
+	(*DebitRequest)(nil),             // 5: reybet.wallet.v1.DebitRequest
+	(*DebitResponse)(nil),            // 6: reybet.wallet.v1.DebitResponse
+	(*CreditRequest)(nil),            // 7: reybet.wallet.v1.CreditRequest
+	(*CreditResponse)(nil),           // 8: reybet.wallet.v1.CreditResponse
+	(*CreateWalletRequest)(nil),      // 9: reybet.wallet.v1.CreateWalletRequest
+	(*CreateWalletResponse)(nil),     // 10: reybet.wallet.v1.CreateWalletResponse
+	(*ListTransactionsRequest)(nil),  // 11: reybet.wallet.v1.ListTransactionsRequest
+	(*ListTransactionsResponse)(nil), // 12: reybet.wallet.v1.ListTransactionsResponse
+	(*timestamppb.Timestamp)(nil),    // 13: google.protobuf.Timestamp
 }
 var file_reybet_wallet_v1_wallet_proto_depIdxs = []int32{
-	9,  // 0: reybet.wallet.v1.Wallet.updated_at:type_name -> google.protobuf.Timestamp
+	13, // 0: reybet.wallet.v1.Wallet.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 1: reybet.wallet.v1.Transaction.type:type_name -> reybet.wallet.v1.TransactionType
-	9,  // 2: reybet.wallet.v1.Transaction.created_at:type_name -> google.protobuf.Timestamp
+	13, // 2: reybet.wallet.v1.Transaction.created_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: reybet.wallet.v1.GetWalletResponse.wallet:type_name -> reybet.wallet.v1.Wallet
 	0,  // 4: reybet.wallet.v1.DebitRequest.type:type_name -> reybet.wallet.v1.TransactionType
 	2,  // 5: reybet.wallet.v1.DebitResponse.transaction:type_name -> reybet.wallet.v1.Transaction
 	0,  // 6: reybet.wallet.v1.CreditRequest.type:type_name -> reybet.wallet.v1.TransactionType
 	2,  // 7: reybet.wallet.v1.CreditResponse.transaction:type_name -> reybet.wallet.v1.Transaction
-	3,  // 8: reybet.wallet.v1.WalletService.GetWallet:input_type -> reybet.wallet.v1.GetWalletRequest
-	5,  // 9: reybet.wallet.v1.WalletService.Debit:input_type -> reybet.wallet.v1.DebitRequest
-	7,  // 10: reybet.wallet.v1.WalletService.Credit:input_type -> reybet.wallet.v1.CreditRequest
-	4,  // 11: reybet.wallet.v1.WalletService.GetWallet:output_type -> reybet.wallet.v1.GetWalletResponse
-	6,  // 12: reybet.wallet.v1.WalletService.Debit:output_type -> reybet.wallet.v1.DebitResponse
-	8,  // 13: reybet.wallet.v1.WalletService.Credit:output_type -> reybet.wallet.v1.CreditResponse
-	11, // [11:14] is the sub-list for method output_type
-	8,  // [8:11] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	1,  // 8: reybet.wallet.v1.CreateWalletResponse.wallet:type_name -> reybet.wallet.v1.Wallet
+	2,  // 9: reybet.wallet.v1.ListTransactionsResponse.transactions:type_name -> reybet.wallet.v1.Transaction
+	3,  // 10: reybet.wallet.v1.WalletService.GetWallet:input_type -> reybet.wallet.v1.GetWalletRequest
+	5,  // 11: reybet.wallet.v1.WalletService.Debit:input_type -> reybet.wallet.v1.DebitRequest
+	7,  // 12: reybet.wallet.v1.WalletService.Credit:input_type -> reybet.wallet.v1.CreditRequest
+	9,  // 13: reybet.wallet.v1.WalletService.CreateWallet:input_type -> reybet.wallet.v1.CreateWalletRequest
+	11, // 14: reybet.wallet.v1.WalletService.ListTransactions:input_type -> reybet.wallet.v1.ListTransactionsRequest
+	4,  // 15: reybet.wallet.v1.WalletService.GetWallet:output_type -> reybet.wallet.v1.GetWalletResponse
+	6,  // 16: reybet.wallet.v1.WalletService.Debit:output_type -> reybet.wallet.v1.DebitResponse
+	8,  // 17: reybet.wallet.v1.WalletService.Credit:output_type -> reybet.wallet.v1.CreditResponse
+	10, // 18: reybet.wallet.v1.WalletService.CreateWallet:output_type -> reybet.wallet.v1.CreateWalletResponse
+	12, // 19: reybet.wallet.v1.WalletService.ListTransactions:output_type -> reybet.wallet.v1.ListTransactionsResponse
+	15, // [15:20] is the sub-list for method output_type
+	10, // [10:15] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_reybet_wallet_v1_wallet_proto_init() }
@@ -717,7 +954,7 @@ func file_reybet_wallet_v1_wallet_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_reybet_wallet_v1_wallet_proto_rawDesc), len(file_reybet_wallet_v1_wallet_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   8,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -22,9 +22,11 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	WalletService_GetWallet_FullMethodName = "/reybet.wallet.v1.WalletService/GetWallet"
-	WalletService_Debit_FullMethodName     = "/reybet.wallet.v1.WalletService/Debit"
-	WalletService_Credit_FullMethodName    = "/reybet.wallet.v1.WalletService/Credit"
+	WalletService_GetWallet_FullMethodName        = "/reybet.wallet.v1.WalletService/GetWallet"
+	WalletService_Debit_FullMethodName            = "/reybet.wallet.v1.WalletService/Debit"
+	WalletService_Credit_FullMethodName           = "/reybet.wallet.v1.WalletService/Credit"
+	WalletService_CreateWallet_FullMethodName     = "/reybet.wallet.v1.WalletService/CreateWallet"
+	WalletService_ListTransactions_FullMethodName = "/reybet.wallet.v1.WalletService/ListTransactions"
 )
 
 // WalletServiceClient is the client API for WalletService service.
@@ -47,6 +49,10 @@ type WalletServiceClient interface {
 	// Credit agrega dinero (por ejemplo, el premio o la devolución de una apuesta).
 	// Es idempotente: repetir la misma idempotency_key devuelve el movimiento original.
 	Credit(ctx context.Context, in *CreditRequest, opts ...grpc.CallOption) (*CreditResponse, error)
+	// CreateWallet crea la billetera real en soles del usuario con saldo 0.
+	// Es idempotente: si ya existe, la devuelve con created = false.
+	CreateWallet(ctx context.Context, in *CreateWalletRequest, opts ...grpc.CallOption) (*CreateWalletResponse, error)
+	ListTransactions(ctx context.Context, in *ListTransactionsRequest, opts ...grpc.CallOption) (*ListTransactionsResponse, error)
 }
 
 type walletServiceClient struct {
@@ -87,6 +93,26 @@ func (c *walletServiceClient) Credit(ctx context.Context, in *CreditRequest, opt
 	return out, nil
 }
 
+func (c *walletServiceClient) CreateWallet(ctx context.Context, in *CreateWalletRequest, opts ...grpc.CallOption) (*CreateWalletResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateWalletResponse)
+	err := c.cc.Invoke(ctx, WalletService_CreateWallet_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *walletServiceClient) ListTransactions(ctx context.Context, in *ListTransactionsRequest, opts ...grpc.CallOption) (*ListTransactionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListTransactionsResponse)
+	err := c.cc.Invoke(ctx, WalletService_ListTransactions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WalletServiceServer is the server API for WalletService service.
 // All implementations must embed UnimplementedWalletServiceServer
 // for forward compatibility.
@@ -107,6 +133,10 @@ type WalletServiceServer interface {
 	// Credit agrega dinero (por ejemplo, el premio o la devolución de una apuesta).
 	// Es idempotente: repetir la misma idempotency_key devuelve el movimiento original.
 	Credit(context.Context, *CreditRequest) (*CreditResponse, error)
+	// CreateWallet crea la billetera real en soles del usuario con saldo 0.
+	// Es idempotente: si ya existe, la devuelve con created = false.
+	CreateWallet(context.Context, *CreateWalletRequest) (*CreateWalletResponse, error)
+	ListTransactions(context.Context, *ListTransactionsRequest) (*ListTransactionsResponse, error)
 	mustEmbedUnimplementedWalletServiceServer()
 }
 
@@ -125,6 +155,12 @@ func (UnimplementedWalletServiceServer) Debit(context.Context, *DebitRequest) (*
 }
 func (UnimplementedWalletServiceServer) Credit(context.Context, *CreditRequest) (*CreditResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Credit not implemented")
+}
+func (UnimplementedWalletServiceServer) CreateWallet(context.Context, *CreateWalletRequest) (*CreateWalletResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateWallet not implemented")
+}
+func (UnimplementedWalletServiceServer) ListTransactions(context.Context, *ListTransactionsRequest) (*ListTransactionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListTransactions not implemented")
 }
 func (UnimplementedWalletServiceServer) mustEmbedUnimplementedWalletServiceServer() {}
 func (UnimplementedWalletServiceServer) testEmbeddedByValue()                       {}
@@ -201,6 +237,42 @@ func _WalletService_Credit_Handler(srv interface{}, ctx context.Context, dec fun
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WalletService_CreateWallet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateWalletRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WalletServiceServer).CreateWallet(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WalletService_CreateWallet_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WalletServiceServer).CreateWallet(ctx, req.(*CreateWalletRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WalletService_ListTransactions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListTransactionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WalletServiceServer).ListTransactions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WalletService_ListTransactions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WalletServiceServer).ListTransactions(ctx, req.(*ListTransactionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WalletService_ServiceDesc is the grpc.ServiceDesc for WalletService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -219,6 +291,14 @@ var WalletService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Credit",
 			Handler:    _WalletService_Credit_Handler,
+		},
+		{
+			MethodName: "CreateWallet",
+			Handler:    _WalletService_CreateWallet_Handler,
+		},
+		{
+			MethodName: "ListTransactions",
+			Handler:    _WalletService_ListTransactions_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

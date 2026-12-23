@@ -26,6 +26,12 @@ service WalletService {
   // Credit agrega dinero (por ejemplo, el premio o la devolución de una apuesta).
   // Es idempotente: repetir la misma idempotency_key devuelve el movimiento original.
   rpc Credit(CreditRequest) returns (CreditResponse);
+
+   // CreateWallet crea la billetera real en soles del usuario con saldo 0.
+  // Es idempotente: si ya existe, la devuelve con created = false.
+  rpc CreateWallet(CreateWalletRequest) returns (CreateWalletResponse);
+
+  rpc ListTransactions(ListTransactionsRequest) returns (ListTransactionsResponse);
 }
 
 // Wallet es la billetera de un usuario. Los montos van en céntimos.
@@ -95,4 +101,28 @@ message CreditRequest {
 message CreditResponse {
   Transaction transaction = 1;
   bool replayed = 2;
+}
+
+message CreateWalletRequest {
+  string user_id = 1;
+}
+
+message CreateWalletResponse {
+  Wallet wallet = 1;
+  // false si la billetera ya existía (llamada repetida).
+  bool created = 2;
+}
+
+message ListTransactionsRequest {
+  string user_id = 1;
+  // Cantidad máxima de movimientos por página (por defecto 20, máximo 100).
+  int32 page_size = 2;
+  // El next_page_token de la página anterior; vacío para la primera página.
+  string page_token = 3;
+}
+
+message ListTransactionsResponse {
+  repeated Transaction transactions = 1;
+  // Vacío si no hay más páginas.
+  string next_page_token = 2;
 }
