@@ -60,7 +60,7 @@ type Wallet struct {
 // Transaction es un movimiento del ledger. AMountCents es positivo si entra dinero y negativon si sale
 type Transaction struct {
 	ID                string
-	Wallet            string
+	WalletID          string
 	Type              TransactionType
 	AmountCents       int64
 	BalanceAfterCents int64
@@ -80,7 +80,7 @@ type Movement struct {
 }
 
 // Validate revisa el movimiento para la direccion indicada
-func (m Movement) Validate(dir Direction)  error{
+func (m Movement) Validate(dir Direction) error {
 	if !uuidPattern.MatchString(m.UserID) {
 		return ErrInvalidUserID
 	}
@@ -100,7 +100,7 @@ func (m Movement) Validate(dir Direction)  error{
 }
 
 // SignedAmount devuelve el monto con el signo que se guarda en el ledger
-func(m Movement) SignedAmount(dir Direction) int64 {
+func (m Movement) SignedAmount(dir Direction) int64 {
 	if dir == Debit {
 		return -m.AmountCents
 	}
@@ -109,14 +109,13 @@ func(m Movement) SignedAmount(dir Direction) int64 {
 
 // SameAs: si una transaccion ya guardada corresponde exactamente a este movimiento.
 // Se usa cuando llega una idempotency_key repetida:
-// - mismo datos -> es un reintento: se devuelve la transaccion original 
+// - mismo datos -> es un reintento: se devuelve la transaccion original
 // - datos distintos -> la clave está reutilizando mal: ErrIdempotencyKeyConflict.
 func (m Movement) SameAs(dir Direction, tx Transaction) bool {
 	return tx.Type == m.Type &&
 		tx.AmountCents == m.SignedAmount(dir) &&
 		tx.ReferenceID == m.ReferenceID
 }
-
 
 // ValidateUserID revisa un user_id suelto (por ejemplo, en GetWallet).
 func ValidateUserID(userID string) error {

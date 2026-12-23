@@ -83,6 +83,14 @@ tasks:
     dotenv: [".env"]
     cmds:
       - migrate -path migrations -database "$TEST_DATABASE_URL" up
+  
+  wallet:test:integration:
+    desc: Tests de integración de wallet contra Postgres (base wallet_test)
+    deps: [wallet:test:migrate]
+    dir: services/wallet
+    dotenv: [".env"]
+    cmds:
+      - go test -tags=integration -count=1 -v ./internal/repository/...
 
   # ---------------- Migraciones ----------------
   migrate:create:

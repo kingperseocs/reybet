@@ -1,8 +1,8 @@
 package grpcserver
 
 import (
-	"log/slog"
 	"github.com/kingperseocs/reybet/proto/gen/go/reybet/wallet/v1"
+	"log/slog"
 )
 
 // Server atiende las llamadas gRPC de WalletService
