@@ -79,6 +79,13 @@ type Movement struct {
 	IdempotencyKey string
 }
 
+// TransactionCursor marca dónde terminó una página de movimientos (paginación por cursor).
+// Los movimientos se ordenan por (CreatedAt, ID) de forma descendente.
+type TransactionCursor struct {
+	CreatedAt time.Time
+	ID        string
+}
+
 // Validate revisa el movimiento para la direccion indicada
 func (m Movement) Validate(dir Direction) error {
 	if !uuidPattern.MatchString(m.UserID) {

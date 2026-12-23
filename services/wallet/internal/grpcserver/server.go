@@ -18,6 +18,8 @@ import (
 type WalletStore interface {
 	GetByUser(ctx context.Context, userID string) (domain.Wallet, error)
 	Apply(ctx context.Context, dir domain.Direction, m domain.Movement) (domain.Transaction, bool, error)
+	CreateForUser(ctx context.Context, userID string) (domain.Wallet, bool, error)
+	ListTransactions(ctx context.Context, userID string, limit int, after *domain.TransactionCursor) ([]domain.Transaction, bool, error)
 }
 
 // Server atiende las llamadas gRPC de WalletService
