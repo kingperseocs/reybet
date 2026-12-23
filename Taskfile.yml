@@ -67,6 +67,7 @@ tasks:
   wallet:run:
     desc: Levanta el servidor gRPC de wallet (puerto 9090)
     dir: services/wallet
+    dotenv: [".env"]
     cmds:
       - go run ./cmd/server
   
