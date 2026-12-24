@@ -5,14 +5,15 @@ on:
     branches: [main]
   pull_request:
 
-# Todos los comandos "run" se ejecutan dentro del servicio betting.
+# Por defecto, los comandos "run" se ejecutan dentro del servicio betting.
+# Los jobs de wallet y proto cambian esta carpeta con su propio "defaults".
 defaults:
   run:
     working-directory: services/betting
 
 jobs:
   # ---------------------------------------------------------------
-  # Job 1: formato, vet, tests unitarios y de integración con Postgres
+  # Job 1 (betting): formato, vet, tests unitarios y de integración con Postgres
   # ---------------------------------------------------------------
   test:
     runs-on: ubuntu-latest
@@ -72,7 +73,7 @@ jobs:
         run: go test -tags=integration -race -count=1 ./internal/repository/...
 
   # ---------------------------------------------------------------
-  # Job 2: tests de integración de SQS contra LocalStack
+  # Job 2 (betting): tests de integración de SQS contra LocalStack
   # ---------------------------------------------------------------
   queue:
     runs-on: ubuntu-latest
@@ -133,8 +134,9 @@ jobs:
       - name: Logs de LocalStack (solo si algo falló)
         if: failure()
         run: docker logs localstack
-    # ---------------------------------------------------------------
-  # Job 3: el contrato OpenAPI es válido
+
+  # ---------------------------------------------------------------
+  # Job 3 (betting): el contrato OpenAPI es válido
   # ---------------------------------------------------------------
   openapi:
     runs-on: ubuntu-latest
@@ -150,3 +152,64 @@ jobs:
 
       - name: Validar openapi.yaml
         run: npx --yes @redocly/cli@2.95.1 lint api/openapi.yaml --config api/redocly.yaml
+
+  # ---------------------------------------------------------------
+  # Job 4 (wallet): formato, vet, tests unitarios y de integración con su propio Postgres
+  # ---------------------------------------------------------------
+  wallet:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: services/wallet
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: wallet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d wallet_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/wallet_test?sslmode=disable
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: services/wallet/go.mod
+          cache-dependency-path: services/wallet/go.sum
+
+      - name: Revisar el formato
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Estos archivos no tienen el formato de gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Análisis estático (go vet)
+        run: |
+          go vet ./...
+          go vet -tags=integration ./...
+
+      - name: Tests unitarios (dominio y servidor gRPC)
+        run: go test ./... -race -count=1
+
+      - name: Instalar golang-migrate
+        run: go install -tags postgres github.com/golang-migrate/migrate/v4/cmd/migrate@latest
+
+      - name: Aplicar migraciones
+        run:
