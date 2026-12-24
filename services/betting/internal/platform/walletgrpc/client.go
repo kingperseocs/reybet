@@ -15,24 +15,28 @@ import (
 	"github.com/kingperseocs/reybet/services/betting/internal/domain"
 )
 
-//defaultTimeout es cuánto esperamos a wallet en cada llamada
-// Sin timeout, si wallet se cuelga, betting se cuelga con él
+// defaultTimeout es cuánto esperamos a wallet en cada llamada.
+// Sin timeout, si wallet se cuelga, betting se cuelga con él.
 const defaultTimeout = 3 * time.Second
 
-// ErrWalletUnavailable indica que no se pudeo hablar con el servicio wallet
+// maxPageSize es el máximo de movimientos por página que acepta wallet.
+const maxPageSize = 100
+
+// ErrWalletUnavailable indica que no se pudo hablar con el servicio wallet.
 var ErrWalletUnavailable = errors.New("el servicio de billeteras no está disponible")
 
+// Client implementa service.WalletRepository llamando al servicio wallet por gRPC.
 type Client struct {
 	api     walletv1.WalletServiceClient
 	timeout time.Duration
 }
 
-// New crea el clietne a partir de una conexión gRPC ya abierta
+// New crea el cliente a partir de una conexión gRPC ya abierta.
 func New(conn grpc.ClientConnInterface) *Client {
 	return &Client{api: walletv1.NewWalletServiceClient(conn), timeout: defaultTimeout}
 }
 
-// FindByUser devuelve la billetera del usuario
+// FindByUser devuelve la billetera del usuario.
 func (c *Client) FindByUser(ctx context.Context, userID string) (domain.Wallet, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
@@ -44,9 +48,9 @@ func (c *Client) FindByUser(ctx context.Context, userID string) (domain.Wallet, 
 	return toDomainWallet(resp.GetWallet()), nil
 }
 
-// Deposit acredita dinero
+// Deposit acredita dinero. created = false si fue un reintento con la misma clave.
 func (c *Client) Deposit(ctx context.Context, userID, walletID string, amountCents int64, key string) (domain.WalletTransaction, bool, error) {
-	// Las reglas de negocio de betting se sigue validando aqui, antes de llamar a wallet
+	// Las reglas de negocio de betting se siguen validando aquí, antes de llamar a wallet.
 	if amountCents <= 0 {
 		return domain.WalletTransaction{}, false, domain.ErrInvalidAmount
 	}
@@ -76,7 +80,7 @@ func (c *Client) Deposit(ctx context.Context, userID, walletID string, amountCen
 	return toDomainTransaction(resp.GetTransaction()), !resp.GetReplayed(), nil
 }
 
-// Withdraw descuenta dinero. created = false si fue un reintento con la misma clave
+// Withdraw descuenta dinero. created = false si fue un reintento con la misma clave.
 func (c *Client) Withdraw(ctx context.Context, userID, walletID string, amountCents int64, key string) (domain.WalletTransaction, bool, error) {
 	if amountCents <= 0 {
 		return domain.WalletTransaction{}, false, domain.ErrInvalidAmount
@@ -88,6 +92,7 @@ func (c *Client) Withdraw(ctx context.Context, userID, walletID string, amountCe
 	if err := c.checkOwner(ctx, userID, walletID); err != nil {
 		return domain.WalletTransaction{}, false, err
 	}
+
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
@@ -103,17 +108,47 @@ func (c *Client) Withdraw(ctx context.Context, userID, walletID string, amountCe
 	return toDomainTransaction(resp.GetTransaction()), !resp.GetReplayed(), nil
 }
 
-// ListTransactions todavía no pasa por wallet: lo implementamos en el siguiente paso.
-func (c *Client) ListTransactions(_ context.Context, _, _ string, _ int) ([]domain.WalletTransaction, string, error) {
-	return nil, "", errors.New("walletgrpc: ListTransactions todavía no está implementado")
+// ListTransactions pide a wallet una página del historial.
+// El cursor viaja como page_token sin abrirlo: su formato es asunto de wallet.
+func (c *Client) ListTransactions(ctx context.Context, userID, cursor string, limit int) ([]domain.WalletTransaction, string, error) {
+	if limit < 1 || limit > maxPageSize {
+		return nil, "", fmt.Errorf("listar movimientos: limit %d fuera de rango (1-%d)", limit, maxPageSize)
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+
+	resp, err := c.api.ListTransactions(ctx, &walletv1.ListTransactionsRequest{
+		UserId:    userID,
+		PageSize:  int32(limit), // seguro: limit ya está entre 1 y 100
+		PageToken: cursor,
+	})
+	if err != nil {
+		switch {
+		case status.Code(err) == codes.NotFound:
+			// Sin billetera no hay movimientos: igual que la versión Postgres.
+			return []domain.WalletTransaction{}, "", nil
+		case status.Code(err) == codes.InvalidArgument && cursor != "":
+			return nil, "", fmt.Errorf("%w: %v", domain.ErrInvalidCursor, err)
+		default:
+			return nil, "", fromStatus("listar movimientos", err)
+		}
+	}
+
+	items := make([]domain.WalletTransaction, 0, len(resp.GetTransactions()))
+	for _, t := range resp.GetTransactions() {
+		items = append(items, toDomainTransaction(t))
+	}
+	return items, resp.GetNextPageToken(), nil
 }
 
-// checkOwner confirma que walletID (que viene de la URL) es la billetera del usuario
-// del token. Si no, responde "no encontrada": nunca revela que existe y es de otro (IDOR)
+// checkOwner confirma que walletID (que viene de la URL) es la billetera del
+// usuario del token. Si no, responde "no encontrada": nunca revela que existe
+// y es de otro (IDOR). Si no se puede verificar, NO se sigue adelante.
 func (c *Client) checkOwner(ctx context.Context, userID, walletID string) error {
 	w, err := c.FindByUser(ctx, userID)
 	if err != nil {
-		return nil
+		return err
 	}
 	if w.ID != walletID {
 		return domain.ErrWalletNotFound
@@ -121,7 +156,7 @@ func (c *Client) checkOwner(ctx context.Context, userID, walletID string) error 
 	return nil
 }
 
-// normali<eKey aplica la misma regla que domain: sin espacio, 1 a 100 caracteres
+// normalizeKey aplica la misma regla que domain: sin espacios a los lados, 1 a 100 caracteres.
 func normalizeKey(raw string) (string, error) {
 	key := strings.TrimSpace(raw)
 	if key == "" || len(key) > domain.MaxIdempotencyKeyLength {
@@ -131,7 +166,7 @@ func normalizeKey(raw string) (string, error) {
 }
 
 // fromStatus traduce un error gRPC de wallet a los errores de dominio de betting.
-// Es lo inverso de lo que hace wallet: código gRPC -> error que el hanldler ya sabe mostrar.
+// Es lo inverso de lo que hace wallet: código gRPC -> error que el handler ya sabe mostrar.
 func fromStatus(op string, err error) error {
 	switch status.Code(err) {
 	case codes.NotFound:
@@ -174,6 +209,6 @@ func toDomainTransaction(t *walletv1.Transaction) domain.WalletTransaction {
 		AmountCents:       t.GetAmountCents(),
 		BalanceAfterCents: t.GetBalanceAfterCents(),
 		ReferenceID:       t.GetReferenceId(),
-		CreatedAt:         t.CreatedAt.AsTime(),
+		CreatedAt:         t.GetCreatedAt().AsTime(),
 	}
 }
