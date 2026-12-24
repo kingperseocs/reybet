@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/kingperseocs/reybet/services/betting/api"
 	"github.com/kingperseocs/reybet/services/betting/internal/handler"
@@ -20,27 +22,26 @@ import (
 	"github.com/kingperseocs/reybet/services/betting/internal/platform/postgres"
 	"github.com/kingperseocs/reybet/services/betting/internal/platform/queue"
 	"github.com/kingperseocs/reybet/services/betting/internal/platform/token"
+	"github.com/kingperseocs/reybet/services/betting/internal/platform/walletgrpc"
 	"github.com/kingperseocs/reybet/services/betting/internal/repository"
 	"github.com/kingperseocs/reybet/services/betting/internal/service"
 )
 
 func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 
-	looger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-
-	if err := run(looger); err != nil {
-		looger.Error("la aplicación terminó con error", "error", err)
+	if err := run(logger); err != nil {
+		logger.Error("la aplicación terminó con error", "error", err)
 		os.Exit(1)
 	}
 }
 
 func run(logger *slog.Logger) error {
-
 	if err := godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("leer .env :%w", err)
+		return fmt.Errorf("leer .env: %w", err)
 	}
 
-	// validamos que entre las variables de entorno
+	// Configuración desde variables de entorno.
 	env := os.Getenv("APP_ENV")
 	if env == "" {
 		env = "development"
@@ -53,7 +54,7 @@ func run(logger *slog.Logger) error {
 
 	databaseURL := os.Getenv("DATABASE_URL")
 	if databaseURL == "" {
-		return errors.New("DARABASE_URL es Obligatorio")
+		return errors.New("DATABASE_URL es obligatoria")
 	}
 
 	jwtKeyPath := os.Getenv("JWT_PRIVATE_KEY_PATH")
@@ -78,6 +79,9 @@ func run(logger *slog.Logger) error {
 		awsRegion = "us-east-1"
 	}
 
+	// Opcional: si está definida, las billeteras se atienden en el servicio wallet (gRPC).
+	walletAddr := os.Getenv("WALLET_SERVICE_ADDR")
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -87,7 +91,7 @@ func run(logger *slog.Logger) error {
 	}
 	defer pool.Close()
 
-	logger.Info("conectado a POSTGRESQL")
+	logger.Info("conectado a PostgreSQL")
 
 	hasher := password.NewBcryptHasher(12)
 
@@ -96,10 +100,13 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 	tokens, err := token.NewJWTManager(privateKey, jwtKeyID, 15*time.Minute)
-
-	dummyHash, err := hasher.Hash("contraseña-que-nadie-usaparaparaigualartiempos")
 	if err != nil {
-		return fmt.Errorf("generar hash false: %w", err)
+		return fmt.Errorf("crear gestor de tokens: %w", err)
+	}
+
+	dummyHash, err := hasher.Hash("contraseña-que-nadie-usa-para-igualar-tiempos")
+	if err != nil {
+		return fmt.Errorf("generar hash falso: %w", err)
 	}
 
 	requireAuth := handler.RequireAuth(tokens, logger)
@@ -111,7 +118,23 @@ func run(logger *slog.Logger) error {
 	authService := service.NewAuthService(userRepo, hasher, tokens, dummyHash)
 	authHandler := handler.NewAuthHanlder(authService, logger)
 
-	walletRepo := repository.NewWalletPostgres(pool)
+	// Interruptor Strangler: Postgres local (por defecto) o servicio wallet por gRPC.
+	var walletRepo service.WalletRepository = repository.NewWalletPostgres(pool)
+	if walletAddr != "" {
+		conn, err := grpc.NewClient(walletAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+		if err != nil {
+			return fmt.Errorf("crear cliente gRPC de wallet: %w", err)
+		}
+		defer func() {
+			if err := conn.Close(); err != nil {
+				logger.Error("cerrar conexión con wallet", "error", err)
+			}
+		}()
+		walletRepo = walletgrpc.New(conn)
+		logger.Info("billeteras vía servicio wallet (gRPC)", "addr", walletAddr)
+	} else {
+		logger.Info("billeteras vía PostgreSQL local")
+	}
 	walletService := service.NewWalletService(walletRepo)
 	walletHandler := handler.NewWalletHandler(walletService, logger)
 
@@ -126,7 +149,7 @@ func run(logger *slog.Logger) error {
 	settlementRepo := repository.NewSettlementPostgres(pool)
 	sqsClient, err := queue.NewSQSClient(ctx, queue.Config{Region: awsRegion, Endpoint: os.Getenv("SQS_ENDPOINT")})
 	if err != nil {
-		return nil
+		return fmt.Errorf("crear cliente SQS: %w", err)
 	}
 	settlementPublisher := queue.NewPublisher(sqsClient, queueURL)
 	settlementService := service.NewSettlementService(settlementRepo, settlementPublisher, logger)
@@ -137,19 +160,25 @@ func run(logger *slog.Logger) error {
 	mux.HandleFunc("GET /.well-known/jwks.json", handler.JWKS(tokens, logger))
 	mux.HandleFunc("GET /openapi.yaml", handler.OpenAPISpec(api.OpenAPISpec, logger))
 	mux.HandleFunc("GET /docs", handler.SwaggerUI(logger))
+
 	mux.HandleFunc("POST /users", userHandler.Register)
 	mux.HandleFunc("POST /auth/login", authHandler.Login)
-	//---
+
 	mux.Handle("GET /wallets/me", requireAuth(http.HandlerFunc(walletHandler.Me)))
 	mux.Handle("POST /wallets/{id}/deposits", requireAuth(http.HandlerFunc(walletHandler.Deposit)))
 	mux.Handle("POST /wallets/{id}/withdrawals", requireAuth(http.HandlerFunc(walletHandler.Withdraw)))
 	mux.Handle("GET /wallets/me/transactions", requireAuth(http.HandlerFunc(walletHandler.MyTransactions)))
-	// --
-	mux.Handle("POST /bets", requireAuth(http.HandlerFunc(betHandler.PlaceBet)))
 
 	mux.HandleFunc("GET /events", eventHandler.List)
-
+	mux.Handle("POST /bets", requireAuth(http.HandlerFunc(betHandler.PlaceBet)))
 	mux.Handle("GET /bets/me", requireAuth(http.HandlerFunc(betHandler.MyBets)))
+
+	if adminKey == "" {
+		logger.Warn("ADMIN_API_KEY vacía: la ruta de resultados está desactivada")
+	} else {
+		requireAdmin := handler.RequireAdminKey(adminKey, logger)
+		mux.Handle("POST /events/{id}/result", requireAdmin(http.HandlerFunc(settlementHandler.RecordResult)))
+	}
 
 	srv := &http.Server{
 		Handler:      mux,
@@ -160,13 +189,6 @@ func run(logger *slog.Logger) error {
 	listener, err := net.Listen("tcp", ":"+port)
 	if err != nil {
 		return fmt.Errorf("escuchar en el puerto %s: %w", port, err)
-	}
-
-	if adminKey == "" {
-		logger.Warn("ADMIN_API_KEY vacía: la ruta de resultados está desactivada")
-	} else {
-		requireAdmin := handler.RequireAdminKey(adminKey, logger)
-		mux.Handle("POST /events/{id}/result", requireAdmin(http.HandlerFunc(settlementHandler.RecordResult)))
 	}
 
 	logger.Info("servidor HTTP escuchando", "addr", listener.Addr().String(), "env", env)
