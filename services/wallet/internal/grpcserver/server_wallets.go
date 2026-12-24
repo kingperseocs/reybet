@@ -19,7 +19,7 @@ const (
 	maxPageSize     = 100
 )
 
-//CreateWallet crea la billetera del usuario. Llamarla dos veces no crea dos billeteras
+// CreateWallet crea la billetera del usuario. Llamarla dos veces no crea dos billeteras
 func (s *Server) CreateWallet(ctx context.Context, req *walletv1.CreateWalletRequest) (*walletv1.CreateWalletResponse, error) {
 	if err := domain.ValidateUserID(req.GetUserId()); err != nil {
 		return nil, s.toStatus(err)
@@ -35,7 +35,7 @@ func (s *Server) CreateWallet(ctx context.Context, req *walletv1.CreateWalletReq
 	return &walletv1.CreateWalletResponse{Wallet: toProtoWallet(w), Created: created}, nil
 }
 
-//ListTransactions devuelve una página de movimientos del usuario
+// ListTransactions devuelve una página de movimientos del usuario
 func (s *Server) ListTransactions(ctx context.Context, req *walletv1.ListTransactionsRequest) (*walletv1.ListTransactionsResponse, error) {
 	if err := domain.ValidateUserID(req.GetUserId()); err != nil {
 		return nil, s.toStatus(err)
