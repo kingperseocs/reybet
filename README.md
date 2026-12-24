@@ -1,29 +1,36 @@
 # reybet
-
+ 
 [![CI](https://github.com/kingperseocs/reybet/actions/workflows/ci.yml/badge.svg)](https://github.com/kingperseocs/reybet/actions/workflows/ci.yml)
 ![Go](https://img.shields.io/badge/Go-1.22%2B-00ADD8?logo=go&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 ![AWS SQS](https://img.shields.io/badge/AWS%20SQS-LocalStack-FF9900?logo=amazonsqs&logoColor=white)
-
+![gRPC](https://img.shields.io/badge/gRPC-Protobuf-244c5a?logo=google&logoColor=white)
+![OpenAPI](https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white)
+ 
 Backend de una **casa de apuestas deportivas** escrito en Go, inspirado en las casas de apuestas peruanas.
 Es un proyecto de portafolio que evoluciona por fases: de un **monolito modular** a un **sistema distribuido** con mensajería y, más adelante, microservicios en AWS. Está organizado como **monorepo**: cada servicio vive en `services/` con su propio módulo de Go.
-
+ 
 > Todos los datos de ejemplo (usuarios, DNI, teléfonos) son ficticios.
-
+ 
+**Estado actual:** el servicio `betting` está completo (Fases 1–3). En la Fase 4 se está extrayendo la billetera a un microservicio **`wallet`** con **gRPC** y base de datos propia: ya implementa su contrato completo y está probado; falta conectarlo a `betting` (ver [Roadmap](#roadmap)).
+ 
+<!-- 🎥 Demo: agrega aquí el link a tu video cuando lo grabes -->
+<!-- **Demo (3 min):** https://... -->
+ 
 ---
-
+ 
 ## Qué hace
-
+ 
 - **Usuarios y autenticación:** registro con validaciones peruanas (DNI de 8 dígitos, celular que empieza con 9, mayoría de edad) y login con **JWT RS256**. La clave pública se publica en `/.well-known/jwks.json` para que otros servicios verifiquen los tokens sin compartir secretos.
 - **Billetera con ledger:** depósitos, retiros y movimientos. Cada operación queda registrada en un libro contable *append-only*: el saldo nunca se edita "a mano".
 - **Partidos y cuotas:** mercados `match_result` (1X2) y `total_goals_2_5` (más/menos de 2.5 goles).
 - **Apuestas simples y combinadas:** con *snapshot* de la cuota; si cambió entre que el usuario la vio y apostó, responde `409 odds_changed`.
 - **Liquidación asíncrona:** al registrar el resultado de un partido, la API encola las apuestas en **SQS** y un **worker** con un pool de goroutines las paga.
-
+ 
 ---
-
+ 
 ## Arquitectura
-
+ 
 ```mermaid
 flowchart LR
     C[Cliente / Postman] -->|HTTP + JWT| API[betting API<br/>cmd/server]
@@ -33,36 +40,40 @@ flowchart LR
     Q -->|long polling| W[Worker<br/>cmd/worker<br/>pool de goroutines]
     W -->|SettleBet<br/>1 transacción por apuesta| DB
     Q -.->|5 intentos fallidos| DLQ[[DLQ<br/>reybet-settlements-dlq]]
+    API -.->|gRPC · en integración| WS[wallet<br/>services/wallet]
+    WS -->|SQL| WDB[(PostgreSQL<br/>base wallet)]
 ```
-
+ 
+> Cada servicio tiene **su propia base de datos** (`betting`, `wallet`): ninguno lee la base del otro. Se comunican por **gRPC** (síncrono) y **SQS** (asíncrono).
+ 
 ### Capas (dentro de cada binario)
-
+ 
 ```
 handler  →  service  →  repository  →  PostgreSQL
    │           │             │
    └───────────┴─────────────┴──▶ domain (entidades, reglas y errores; no depende de nadie)
 ```
-
+ 
 - **domain:** reglas de negocio puras (`NewBet`, `ResolveSelection`, `SettleBet`…), sin base de datos ni HTTP. Se prueban con tests de tabla.
 - **service:** casos de uso. Depende de **interfaces** que define él mismo, así que se prueba con *fakes*.
 - **repository:** SQL con `pgx`. Traduce los errores de la base de datos a errores del dominio (`pgx.ErrNoRows` → `domain.ErrBetNotFound`).
 - **handler:** HTTP con `net/http` de la biblioteca estándar (ruteo de Go 1.22). Traduce los errores del dominio a códigos HTTP.
-
+ 
 ---
-
+ 
 ## Flujo de liquidación
-
+ 
 1. El admin registra el resultado: `POST /events/{id}/result` con `{"home_score": 2, "away_score": 0}`.
 2. **Etapa 1, en la API, en una sola transacción:** bloquea el partido (`SELECT … FOR UPDATE`), lo marca `finished` y resuelve cada selección (`won` / `lost` / `void`).
 3. La API busca las apuestas `pending` del partido y publica **un mensaje por apuesta** en SQS. El mensaje lleva solo el `bet_id`: el worker relee el estado desde la base de datos, que es la fuente de verdad.
 4. Responde **`202 Accepted`** con `{"queued": N, "failed_to_send": []}`. Todavía no pagó nada, pero respondió al instante, haya 1 apuesta o 50 000.
 5. **Etapa 2, en el worker:** lee la cola con *long polling* y reparte los mensajes entre N goroutines. Cada apuesta se liquida en **su propia transacción**.
 6. Si sale bien, el worker borra el mensaje (`DeleteMessage`). Si falla, no lo borra y SQS lo vuelve a entregar.
-
+ 
 ---
-
+ 
 ## Decisiones técnicas
-
+ 
 | Problema | Solución |
 |---|---|
 | Errores de redondeo con dinero | Montos en **céntimos** (`int64`) y cuotas en **milésimas** (`2.100` → `2100`). Nunca `float`. El redondeo siempre es hacia abajo |
@@ -78,21 +89,26 @@ handler  →  service  →  repository  →  PostgreSQL
 | Fuerza bruta sobre la clave de admin | Comparación en tiempo constante (`subtle.ConstantTimeCompare`) |
 | Compartir un secreto entre servicios para validar tokens | **JWT RS256**: la clave privada firma y la pública verifica. Cada token lleva un `kid` (permite rotar claves) y la pública se publica como **JWKS** |
 | Ataque de confusión de algoritmo (token HS256 firmado con la clave pública) | El servidor solo acepta `RS256` (`WithValidMethods`); hay un test que lo comprueba |
+| Contrato estricto entre servicios | **gRPC + Protobuf** con `buf`: el código del cliente y del servidor se **genera** del `.proto`, y `buf breaking` detecta cambios que romperían a los clientes |
+| Documentar la API REST | Contrato **OpenAPI 3.1** *spec-first*, servido con **Swagger UI** en `/docs` y validado en el CI con Redocly |
+| Reintentos entre servicios (la red puede fallar) | Cada `Debit`/`Credit` de wallet lleva una `idempotency_key`: un reintento devuelve el movimiento original (`replayed: true`); si la clave se reusa con otros datos, responde `ALREADY_EXISTS` |
 | Filtrar datos sensibles | El `password_hash` nunca sale en respuestas ni en el JWT. Los secretos viven en `.env` (ignorado por git) y en GitHub Secrets |
-
+ 
 ---
-
+ 
 ## Stack
-
+ 
 - **Go 1.22+**, con `net/http` y `log/slog` de la biblioteca estándar
 - **PostgreSQL 17** con `pgx/v5` (pool y transacciones) y **golang-migrate**
 - **AWS SDK for Go v2** (SQS) + **LocalStack** para emularlo en local y en el CI
+- **gRPC + Protocol Buffers** (generados con **buf**) entre servicios
+- **OpenAPI 3.1** + **Swagger UI** para la API REST
 - **Docker Compose**, **Taskfile** y **GitHub Actions**
-
+ 
 ---
-
+ 
 ## Estructura
-
+ 
 ```
 services/
   betting/                 servicio de apuestas (módulo Go propio)
@@ -110,59 +126,83 @@ services/
         queue/             cliente SQS: publisher, consumer y errores permanentes
         token/             JWT RS256 y JWKS
         password/          hash de contraseñas (bcrypt)
+    api/                   contrato OpenAPI 3.1 (incrustado en el binario con go:embed)
     migrations/            migraciones SQL
+  wallet/                  servicio de billetera (gRPC, base de datos propia)
+    cmd/server/            servidor gRPC (health check + reflection)
+    internal/
+      domain/              movimientos, dirección (débito/crédito) e idempotencia
+      repository/          ledger en PostgreSQL con FOR UPDATE
+      grpcserver/          implementa el contrato y traduce errores a códigos gRPC
+    migrations/
+proto/                     contratos gRPC (.proto) + código Go generado con buf
 deploy/
   docker-compose.yml       PostgreSQL + LocalStack
+  postgres/init/           crea una base por servicio en el primer arranque
   localstack/init/         script que crea las colas (y la DLQ) al arrancar LocalStack
 docs/postman/              colección de Postman con el flujo completo
 go.work                    une los módulos Go del monorepo
 Taskfile.yml               tareas para levantar, migrar y probar todo
 ```
-
+ 
 ---
-
+ 
 ## Cómo levantarlo
-
+ 
 **Requisitos:** Go 1.22+, Docker, [Task](https://taskfile.dev), [golang-migrate](https://github.com/golang-migrate/migrate) y una cuenta gratuita de [LocalStack](https://app.localstack.cloud) (plan Hobby) para obtener tu auth token.
-
+ 
 ```bash
 # 1. Variables de entorno: copia los ejemplos y completa tus valores
 cp deploy/.env.example deploy/.env                     # LOCALSTACK_AUTH_TOKEN y POSTGRES_PASSWORD
 cp services/betting/.env.example services/betting/.env # DATABASE_URL, ADMIN_API_KEY (mín. 32 caracteres)...
+cp services/wallet/.env.example services/wallet/.env   # DATABASE_URL de la base wallet
 #    Ninguno de los .env se sube al repo.
-
+ 
 # 2. Claves RSA para firmar los JWT (quedan en services/betting/keys/, ignorada por git)
 task keygen
-
+ 
 # 3. PostgreSQL + LocalStack (el script crea la cola y la DLQ)
 task infra:up
-
-# 4. Migraciones
+ 
+# 4. Migraciones (una base por servicio)
 task migrate:up
-
-# 5. API y worker, en dos terminales
+task wallet:migrate:up
+ 
+# 5. betting (API + worker) y wallet (gRPC), cada uno en su terminal
 task run
 task worker
+task wallet:run
 ```
-
+ 
+Para explorar wallet por gRPC (tiene *reflection* activada):
+ 
+```bash
+grpcurl -plaintext localhost:9090 list
+grpcurl -plaintext localhost:9090 grpc.health.v1.Health/Check
+```
+ 
 ### Tests
-
+ 
 ```bash
 task check             # formato, go vet y tests unitarios
 task test:integration  # tests de integración contra PostgreSQL (base betting_test)
 task test:queue        # tests de integración de SQS (necesita LocalStack encendido)
+task wallet:test:integration  # tests de integración de wallet (base wallet_test)
+task proto:lint        # estilo de los contratos gRPC
 ```
-
-El **CI** corre dos jobs en paralelo en cada push: `test` (unitarios + integración con PostgreSQL) y `queue` (integración real con SQS sobre LocalStack, con `-race`).
-
+ 
+El **CI** corre tres jobs en paralelo en cada push: `test` (unitarios + integración con PostgreSQL), `queue` (integración real con SQS sobre LocalStack, con `-race`) y `openapi` (valida el contrato OpenAPI).
+ 
 ---
-
+ 
 ## Endpoints
-
+ 
 | Método | Ruta | Auth | Descripción |
 |---|---|---|---|
 | `GET` | `/health` | — | Estado del servicio |
 | `GET` | `/.well-known/jwks.json` | — | Clave pública para verificar los JWT (JWKS) |
+| `GET` | `/docs` | — | Documentación interactiva (Swagger UI) |
+| `GET` | `/openapi.yaml` | — | Contrato OpenAPI 3.1 |
 | `POST` | `/users` | — | Registro |
 | `POST` | `/auth/login` | — | Login, devuelve `access_token` |
 | `GET` | `/wallets/me` | JWT | Mi billetera y saldo |
@@ -173,34 +213,40 @@ El **CI** corre dos jobs en paralelo en cada push: `test` (unitarios + integraci
 | `POST` | `/bets` | JWT + `Idempotency-Key` | Apostar (simple o combinada) |
 | `GET` | `/bets/me` | JWT | Mis apuestas (`?status=`, paginación por cursor) |
 | `POST` | `/events/{id}/result` | `X-Admin-Key` | Registrar resultado y encolar la liquidación (`202`) |
-
+ 
 Los errores siguen un formato único:
-
+ 
 ```json
 { "error": { "code": "odds_changed", "message": "..." } }
 ```
-
+ 
 ### Probarlo con Postman
-
+ 
 Importa `docs/postman/reybet.postman_collection.json`. Las peticiones están ordenadas (registro → login → billetera → depósito → partidos → apuesta → resultado → verificación) y **guardan solas** el token y los ids en variables. Antes de correrla, pon tu `ADMIN_API_KEY` en la variable `adminKey`.
-
+ 
 ---
-
+ 
 ## Roadmap
-
+ 
 - [x] **Fase 1:** usuarios, JWT, billetera con ledger, migraciones, CI
 - [x] **Fase 2:** partidos, cuotas, apuestas simples y combinadas, liquidación
 - [x] **Fase 3:** liquidación asíncrona con SQS, worker pool, DLQ, errores permanentes, CI con LocalStack
 - [ ] **Fase 4:** microservicios
   - [x] JWT RS256 con `kid` y endpoint JWKS
   - [x] Monorepo (`services/`, `go.work`, `deploy/`)
-  - [ ] Contrato OpenAPI + Swagger UI
-  - [ ] wallet como servicio (gRPC, base de datos propia)
+  - [x] Contrato OpenAPI + Swagger UI
+  - [ ] wallet como servicio (gRPC, base de datos propia) — **en progreso**
+    - [x] Contrato `wallet.proto` y código generado con buf
+    - [x] Servidor gRPC con health check y reflection
+    - [x] Base de datos propia, ledger con `FOR UPDATE` e idempotencia verificada
+    - [ ] betting usa wallet por gRPC (*strangler pattern*)
+    - [ ] Migración de las billeteras de `betting` a `wallet`
   - [ ] identity en Spring Boot (Spring Security)
   - [ ] Saga + Outbox entre betting y wallet
   - [ ] catalog con MongoDB
 - [ ] **Fase 5:** despliegue en AWS
-
+ 
 ---
-
+ 
 Hecho por **Rey Perseo Cárdenas Sánchez** · Lima, Perú
+ 
