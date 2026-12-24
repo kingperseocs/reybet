@@ -213,3 +213,35 @@ jobs:
 
       - name: Aplicar migraciones
         run:
+
+  # ---------------------------------------------------------------
+  # Job 5 (proto): el contrato gRPC está bien escrito y no se rompe
+  # ---------------------------------------------------------------
+  proto:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: proto
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: proto/go.mod
+          cache-dependency-path: proto/go.sum
+
+      - name: Instalar buf
+        run: go install github.com/bufbuild/buf/cmd/buf@latest
+
+      - name: Lint del contrato (buf lint)
+        run: buf lint
+
+      # Solo en los PR: compara el contrato del PR contra el de main.
+      # Si un cambio rompe a los clientes (borrar un campo, cambiarle el tipo), el PR falla.
+      - name: Cambios incompatibles (buf breaking)
+        if: github.event_name == 'pull_request'
+        run: buf breaking --against "https://github.com/${{ github.repository }}.git#branch=main,subdir=proto"
