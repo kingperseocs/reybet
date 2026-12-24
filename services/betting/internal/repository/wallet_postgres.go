@@ -12,7 +12,7 @@ import (
 	"github.com/kingperseocs/reybet/services/betting/internal/domain"
 )
 
-// Código de error de Postgres para  "texto con formato" (por ejemplo, un UUID mal escrito)
+// Código de error de Postgres para "texto con formato inválido" (por ejemplo, un UUID mal escrito).
 const pgInvalidTextRepresentation = "22P02"
 
 // WalletPostgres guarda billeteras y movimientos en PostgreSQL.
@@ -20,7 +20,7 @@ type WalletPostgres struct {
 	pool *pgxpool.Pool
 }
 
-// NewWalletPostgres crea el repositorio con el pool de conexios.
+// NewWalletPostgres crea el repositorio con el pool de conexiones.
 func NewWalletPostgres(pool *pgxpool.Pool) *WalletPostgres {
 	return &WalletPostgres{pool: pool}
 }
@@ -57,63 +57,89 @@ WHERE user_id = $1 AND type = 'real' AND currency = 'PEN'
 const listTransactionsFirstPageSQL = `
 SELECT t.id, t.wallet_id, t.type, t.amount_cents, t.balance_after_cents, t.idempotency_key, t.created_at
 FROM wallet_transactions t
-JOIN wallets w ON w.id = t.wallet_id 
+JOIN wallets w ON w.id = t.wallet_id
 WHERE w.user_id = $1 AND w.type = 'real' AND w.currency = 'PEN'
-ORDER BY t.created_at DESC, t.id DESC 
-LIMIT $2 
-`
-
-// Páginas siguientes: los que vienen DESPUÉS del cursor (mas antiguos)
-const listTransactionsAfterCursorSQL = `
-SELECT t.id, t.wallet_id, t.type, t.amount_cents, t.balance_after_cents, t.idempotency_key, t.created_at
-FROM wallet_transactions t
-JOIN wallets w ON w.id = t.wallet_id 
-WHERE w.user_id = $1 AND w.type = 'real' AND w.currency = 'PEN'
- AND (t.created_at, t.id) < ($3, $4)
 ORDER BY t.created_at DESC, t.id DESC
 LIMIT $2
 `
 
-// todo aqui se consulta a la bd
-// función que lista las transacciones devuelve hasta limit movimientos del usuario, del asmas reciente al mas antiguo
-func (r *WalletPostgres) ListTransactions(ctx context.Context, userID string, after *domain.TxCursor, limit int) (items []domain.WalletTransaction, hasMore bool, err error) {
-	// Pedimos uno más de los necesarios: si llega, sabemos que hay otra página
+// Páginas siguientes: los que vienen DESPUÉS del cursor (más antiguos).
+const listTransactionsAfterCursorSQL = `
+SELECT t.id, t.wallet_id, t.type, t.amount_cents, t.balance_after_cents, t.idempotency_key, t.created_at
+FROM wallet_transactions t
+JOIN wallets w ON w.id = t.wallet_id
+WHERE w.user_id = $1 AND w.type = 'real' AND w.currency = 'PEN'
+  AND (t.created_at, t.id) < ($3, $4)
+ORDER BY t.created_at DESC, t.id DESC
+LIMIT $2
+`
+
+// ListTransactions devuelve hasta limit movimientos del usuario, del más reciente
+// al más antiguo.
+//
+// cursor es opaco: "" pide la primera página; cualquier otro valor debe ser un
+// next_cursor devuelto antes por este mismo método. El segundo valor de retorno
+// es el cursor de la página siguiente ("" si no hay más).
+func (r *WalletPostgres) ListTransactions(ctx context.Context, userID, cursor string, limit int) ([]domain.WalletTransaction, string, error) {
+	// Pedimos uno más de los necesarios: si llega, sabemos que hay otra página.
 	fetch := limit + 1
+	withCursor := cursor != ""
 
 	var rows pgx.Rows
-	if after == nil {
+	var err error
+	if !withCursor {
 		rows, err = r.pool.Query(ctx, listTransactionsFirstPageSQL, userID, fetch)
 	} else {
+		after, decErr := decodeTxCursor(cursor)
+		if decErr != nil {
+			return nil, "", decErr
+		}
 		rows, err = r.pool.Query(ctx, listTransactionsAfterCursorSQL, userID, fetch, after.CreatedAt, after.ID)
 	}
 	if err != nil {
-		return nil, false, fmt.Errorf("listar movimientos: %w", err)
+		return nil, "", listTransactionsError(err, withCursor)
 	}
 	defer rows.Close()
 
-	items = make([]domain.WalletTransaction, 0, fetch)
+	items := make([]domain.WalletTransaction, 0, fetch)
 	for rows.Next() {
 		var t domain.WalletTransaction
 		var txType string
 		if err := rows.Scan(&t.ID, &t.WalletID, &txType, &t.AmountCents, &t.BalanceAfterCents, &t.IdempotencyKey, &t.CreatedAt); err != nil {
-			return nil, false, fmt.Errorf("leer movimiento: %w", err)
+			return nil, "", fmt.Errorf("leer movimiento: %w", err)
 		}
 		t.Type = domain.TransactionType(txType)
 		items = append(items, t)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, false, fmt.Errorf("recorrer movimientos: %w", err)
+		return nil, "", listTransactionsError(err, withCursor)
 	}
-	if len(items) > limit {
-		return items[:limit], true, nil
+
+	if len(items) <= limit {
+		return items, "", nil
 	}
-	return items, false, nil
+
+	items = items[:limit]
+	next, err := encodeTxCursor(items[len(items)-1])
+	if err != nil {
+		return nil, "", err
+	}
+	return items, next, nil
 }
 
-// FinfByUser devuelve la billetera real en soles del usuario
-// Si no existe, devuelve domain.ErrWalletNotFound
-func (r *WalletPostgres) FindByUser(ctx context.Context, userID string) (domain.Wallet, error) {
+// listTransactionsError traduce errores de la consulta del historial.
+// Si vino un cursor y Postgres rechaza su id (no es UUID), la culpa es del cursor.
+func listTransactionsError(err error, withCursor bool) error {
+	var pgErr *pgconn.PgError
+	if withCursor && errors.As(err, &pgErr) && pgErr.Code == pgInvalidTextRepresentation {
+		return fmt.Errorf("%w: el id no es un UUID", domain.ErrInvalidCursor)
+	}
+	return fmt.Errorf("listar movimientos: %w", err)
+}
 
+// FindByUser devuelve la billetera real en soles del usuario.
+// Si no existe, devuelve domain.ErrWalletNotFound.
+func (r *WalletPostgres) FindByUser(ctx context.Context, userID string) (domain.Wallet, error) {
 	var w domain.Wallet
 	err := r.pool.QueryRow(ctx, findWalletByUserSQL, userID).Scan(
 		&w.ID, &w.UserID, &w.Type, &w.Currency, &w.BalanceCents, &w.CreatedAt, &w.UpdatedAt,
@@ -132,15 +158,15 @@ func (r *WalletPostgres) FindByUser(ctx context.Context, userID string) (domain.
 }
 
 // Deposit acredita amountCents en la billetera del usuario.
-func (r *WalletPostgres) Deposit(ctx context.Context, userID, WalletID string, amountCents int64, key string) (domain.WalletTransaction, bool, error) {
-	return r.applyMovement(ctx, userID, WalletID, key, domain.TxDeposit, amountCents,
+func (r *WalletPostgres) Deposit(ctx context.Context, userID, walletID string, amountCents int64, key string) (domain.WalletTransaction, bool, error) {
+	return r.applyMovement(ctx, userID, walletID, key, domain.TxDeposit, amountCents,
 		func(w *domain.Wallet) (domain.WalletTransaction, error) {
 			return w.Deposit(amountCents, key)
 		})
 }
 
 // Withdraw descuenta amountCents de la billetera del usuario.
-// En el ledger, el retiro queda con monto negativo
+// En el ledger, el retiro queda con monto negativo.
 func (r *WalletPostgres) Withdraw(ctx context.Context, userID, walletID string, amountCents int64, key string) (domain.WalletTransaction, bool, error) {
 	return r.applyMovement(ctx, userID, walletID, key, domain.TxWithdrawal, -amountCents,
 		func(w *domain.Wallet) (domain.WalletTransaction, error) {
@@ -164,8 +190,7 @@ func (r *WalletPostgres) applyMovement(
 	apply func(w *domain.Wallet) (domain.WalletTransaction, error),
 ) (tx domain.WalletTransaction, created bool, err error) {
 	err = pgx.BeginFunc(ctx, r.pool, func(dbTx pgx.Tx) error {
-
-		// 1.Bloquear la billetera, solo si pertenece al usuario.
+		// 1. Bloquear la billetera, solo si pertenece al usuario.
 		var w domain.Wallet
 		err := dbTx.QueryRow(ctx, lockWalletSQL, walletID, userID).Scan(
 			&w.ID, &w.UserID, &w.Type, &w.Currency, &w.BalanceCents, &w.CreatedAt, &w.UpdatedAt,
@@ -187,18 +212,18 @@ func (r *WalletPostgres) applyMovement(
 			return nil
 		}
 
-		//3. La regla del negocio la decide el dominio (depositar, retirar)
+		// 3. La regla del negocio la decide el dominio (depositar, retirar).
 		newTx, err := apply(&w)
 		if err != nil {
 			return err
 		}
 
-		// 4. Guardar el nuevo saldo
+		// 4. Guardar el nuevo saldo.
 		if _, err := dbTx.Exec(ctx, updateBalanceSQL, w.ID, w.BalanceCents); err != nil {
 			return fmt.Errorf("actualizar saldo: %w", err)
 		}
 
-		// 5. Registrar el movimiento en el ledger
+		// 5. Registrar el movimiento en el ledger.
 		err = dbTx.QueryRow(ctx, insertTransactionSQL,
 			newTx.WalletID, string(newTx.Type), newTx.AmountCents, newTx.BalanceAfterCents, newTx.IdempotencyKey,
 		).Scan(&newTx.ID, &newTx.CreatedAt)
@@ -216,7 +241,7 @@ func (r *WalletPostgres) applyMovement(
 	return tx, created, nil
 }
 
-// findTransactionByKey busca un movimiento por su calve de idempotencia.
+// findTransactionByKey busca un movimiento por su clave de idempotencia.
 func findTransactionByKey(ctx context.Context, dbTx pgx.Tx, walletID, key string) (domain.WalletTransaction, bool, error) {
 	var t domain.WalletTransaction
 	var txType string
@@ -227,7 +252,7 @@ func findTransactionByKey(ctx context.Context, dbTx pgx.Tx, walletID, key string
 		return domain.WalletTransaction{}, false, nil
 	}
 	if err != nil {
-		return domain.WalletTransaction{}, false, fmt.Errorf("buscar movimiento por claves: %w", err)
+		return domain.WalletTransaction{}, false, fmt.Errorf("buscar movimiento por clave: %w", err)
 	}
 	t.Type = domain.TransactionType(txType)
 	return t, true, nil

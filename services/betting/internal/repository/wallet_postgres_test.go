@@ -4,6 +4,7 @@ package repository_test
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"sync"
@@ -236,22 +237,21 @@ func TestWalletPostgres_ListTransactions_Paginacion(t *testing.T) {
 		t.Fatalf("insertar empates: %v", err)
 	}
 
-	// Recorremos todo el historial de 2 en 2.
+	// Recorremos todo el historial de 2 en 2, pasando el cursor tal cual.
 	var all []domain.WalletTransaction
-	var cursor *domain.TxCursor
+	cursor := ""
 	pages := 0
 	for {
-		page, hasMore, err := repo.ListTransactions(ctx, userID, cursor, 2)
+		page, next, err := repo.ListTransactions(ctx, userID, cursor, 2)
 		if err != nil {
 			t.Fatalf("página %d: %v", pages+1, err)
 		}
 		pages++
 		all = append(all, page...)
-		if !hasMore {
+		if next == "" {
 			break
 		}
-		last := page[len(page)-1]
-		cursor = &domain.TxCursor{CreatedAt: last.CreatedAt, ID: last.ID}
+		cursor = next
 	}
 
 	if len(all) != 8 {
@@ -273,5 +273,32 @@ func TestWalletPostgres_ListTransactions_Paginacion(t *testing.T) {
 	}
 	if all[0].AmountCents != 500 {
 		t.Errorf("el primero debería ser el depósito más reciente (500), llegó %d", all[0].AmountCents)
+	}
+}
+
+func TestWalletPostgres_ListTransactions_CursorInvalido(t *testing.T) {
+	pool := newTestPool(t)
+	userID, _ := createUserWithWallet(t, pool, "ana@reyperseobet.pe", "12345678")
+	repo := repository.NewWalletPostgres(pool)
+
+	b64 := func(s string) string { return base64.RawURLEncoding.EncodeToString([]byte(s)) }
+
+	tests := []struct {
+		name   string
+		cursor string
+	}{
+		{"no es base64", "basura!!"},
+		{"no es JSON", b64("hola")},
+		{"JSON sin campos", b64(`{}`)},
+		{"id que no es UUID", b64(`{"t":"2026-01-01T00:00:00Z","id":"no-es-uuid"}`)},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, _, err := repo.ListTransactions(context.Background(), userID, tt.cursor, 2)
+			if !errors.Is(err, domain.ErrInvalidCursor) {
+				t.Errorf("error = %v, se esperaba ErrInvalidCursor", err)
+			}
+		})
 	}
 }

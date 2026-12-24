@@ -103,10 +103,9 @@ func (c *Client) Withdraw(ctx context.Context, userID, walletID string, amountCe
 	return toDomainTransaction(resp.GetTransaction()), !resp.GetReplayed(), nil
 }
 
-//ListTransaction todavía no pasa por wallet
-// (el cursor de betting y el page_token de wallet son formatos distintos)
-func (c *Client) ListTransactions(_ context.Context, _ string, _ *domain.TxCursor, _ int) ([]domain.WalletTransaction, bool, error) {
-	return nil, false, errors.New("walletgrpc: ListTransactions todavía no está implementado")
+// ListTransactions todavía no pasa por wallet: lo implementamos en el siguiente paso.
+func (c *Client) ListTransactions(_ context.Context, _, _ string, _ int) ([]domain.WalletTransaction, string, error) {
+	return nil, "", errors.New("walletgrpc: ListTransactions todavía no está implementado")
 }
 
 // checkOwner confirma que walletID (que viene de la URL) es la billetera del usuario

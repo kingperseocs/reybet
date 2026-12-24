@@ -17,7 +17,7 @@ type WalletService interface {
 	Deposit(ctx context.Context, userID, walletID string, amountCents int64, key string) (domain.WalletTransaction, bool, error)
 	Withdraw(ctx context.Context, userID, walletID string, amountCents int64, key string) (domain.WalletTransaction, bool, error)
 	MyWallet(ctx context.Context, userID string) (domain.Wallet, error)
-	MyTransactions(ctx context.Context, userID string, after *domain.TxCursor, limit int) ([]domain.WalletTransaction, bool, error)
+		MyTransactions(ctx context.Context, userID, cursor string, limit int) ([]domain.WalletTransaction, string, error)
 }
 
 // movementFunc es la forma común de Deposit y Withdraw.
@@ -39,6 +39,7 @@ type transactionsPage struct {
 const (
 	defaultPageSize = 20
 	maxPageSize     = 100
+	maxCursorLength = 512
 )
 
 // NewWalletHandler crea el handler con sus dependencias.
@@ -174,6 +175,10 @@ func (h *WalletHandler) Me(w http.ResponseWriter, r *http.Request) {
 }
 
 // MyTransactions atiende GET /wallets/me/transactions?limit=20&cursor=...
+// MyTransactions atiende GET /wallets/me/transactions?limit=20&cursor=...
+//
+// El cursor es opaco: el handler no lo abre, solo lo pasa al servicio.
+// Quien lo creó (Postgres o el servicio wallet) es quien sabe leerlo.
 func (h *WalletHandler) MyTransactions(w http.ResponseWriter, r *http.Request) {
 	userID, ok := UserIDFromContext(r.Context())
 	if !ok {
@@ -194,18 +199,19 @@ func (h *WalletHandler) MyTransactions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 2. ¿Desde dónde? Sin cursor es la primera página.
-	var after *domain.TxCursor
-	if raw := r.URL.Query().Get("cursor"); raw != "" {
-		c, err := decodeCursor(raw)
-		if err != nil {
-			writeError(w, h.logger, http.StatusBadRequest, "invalid_cursor", "el cursor no es válido")
-			return
-		}
-		after = &c
+	// Solo revisamos el tamaño, para no mandar basura gigante hacia abajo.
+	cursor := r.URL.Query().Get("cursor")
+	if len(cursor) > maxCursorLength {
+		writeError(w, h.logger, http.StatusBadRequest, "invalid_cursor", "el cursor no es válido")
+		return
 	}
 
 	// 3. La página.
-	items, hasMore, err := h.svc.MyTransactions(r.Context(), userID, after, limit)
+	items, next, err := h.svc.MyTransactions(r.Context(), userID, cursor, limit)
+	if errors.Is(err, domain.ErrInvalidCursor) {
+		writeError(w, h.logger, http.StatusBadRequest, "invalid_cursor", "el cursor no es válido")
+		return
+	}
 	if err != nil {
 		h.logger.Error("historial falló", "error", err)
 		writeError(w, h.logger, http.StatusInternalServerError, "internal_error", "ocurrió un error interno, intenta más tarde")
@@ -224,15 +230,7 @@ func (h *WalletHandler) MyTransactions(w http.ResponseWriter, r *http.Request) {
 			CreatedAt:         tx.CreatedAt,
 		})
 	}
-
-	if hasMore {
-		last := items[len(items)-1]
-		next, err := encodeCursor(domain.TxCursor{CreatedAt: last.CreatedAt, ID: last.ID})
-		if err != nil {
-			h.logger.Error("codificar cursor falló", "error", err)
-			writeError(w, h.logger, http.StatusInternalServerError, "internal_error", "ocurrió un error interno, intenta más tarde")
-			return
-		}
+	if next != "" {
 		page.NextCursor = &next
 	}
 
