@@ -13,7 +13,7 @@ import (
 // Solo este paquete conoce su forma: hacia afuera es un string opaco
 type txCursor struct {
 	CreatedAt time.Time `json:"t"`
-	ID string `json:"id"`
+	ID        string    `json:"id"`
 }
 
 // encodeTxCursor arma el cursor que apunta al movimiento indicado

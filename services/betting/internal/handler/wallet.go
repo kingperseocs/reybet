@@ -17,7 +17,7 @@ type WalletService interface {
 	Deposit(ctx context.Context, userID, walletID string, amountCents int64, key string) (domain.WalletTransaction, bool, error)
 	Withdraw(ctx context.Context, userID, walletID string, amountCents int64, key string) (domain.WalletTransaction, bool, error)
 	MyWallet(ctx context.Context, userID string) (domain.Wallet, error)
-		MyTransactions(ctx context.Context, userID, cursor string, limit int) ([]domain.WalletTransaction, string, error)
+	MyTransactions(ctx context.Context, userID, cursor string, limit int) ([]domain.WalletTransaction, string, error)
 }
 
 // movementFunc es la forma común de Deposit y Withdraw.
