@@ -62,3 +62,10 @@ export class DocumentTakenError extends DomainError {
     super('el documento ya tiene una cuenta');
   }
 }
+
+export class WeakPasswordError extends DomainError {
+  readonly code = 'weak_password';
+  constructor() {
+    super('la contraseña debe tener entre 8 y 72 caracteres');
+  }
+}
