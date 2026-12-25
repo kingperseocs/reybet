@@ -20,7 +20,8 @@
     "test:e2e": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-e2e.json",
     "migration:run": "node --env-file-if-exists=.env node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js",
     "migration:revert": "node --env-file-if-exists=.env node_modules/typeorm/cli.js migration:revert -d dist/database/data-source.js",
-    "migration:show": "node --env-file-if-exists=.env node_modules/typeorm/cli.js migration:show -d dist/database/data-source.js"
+    "migration:show": "node --env-file-if-exists=.env node_modules/typeorm/cli.js migration:show -d dist/database/data-source.js",
+    "test:integration": "node --env-file-if-exists=.env --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-integration.json"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
