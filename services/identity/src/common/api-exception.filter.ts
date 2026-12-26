@@ -16,7 +16,12 @@ interface ApiError {
   message: string;
 }
 
-const CONFLICT_CODES = new Set(['email_taken', 'document_taken']);
+const STATUS_BY_CODE: Record<string, HttpStatus | undefined> = {
+  email_taken: HttpStatus.CONFLICT,
+  document_taken: HttpStatus.CONFLICT,
+  invalid_credentials: HttpStatus.UNAUTHORIZED,
+  account_inactive: HttpStatus.FORBIDDEN,
+};
 
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
@@ -33,9 +38,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
 
   private translate(exception: unknown): ApiError {
     if (exception instanceof DomainError) {
-      const status = CONFLICT_CODES.has(exception.code)
-        ? HttpStatus.CONFLICT
-        : HttpStatus.UNPROCESSABLE_ENTITY;
+            const status = STATUS_BY_CODE[exception.code] ?? HttpStatus.UNPROCESSABLE_ENTITY;
       return { status, code: exception.code, message: exception.message };
     }
 

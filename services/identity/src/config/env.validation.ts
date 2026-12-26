@@ -21,6 +21,14 @@ export class EnvironmentVariables {
   @IsString()
   @IsNotEmpty()
   DATABASE_URL!: string;
+
+    @IsString()
+  @IsNotEmpty()
+  JWT_PRIVATE_KEY_PATH!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  JWT_KEY_ID!: string;
 }
 
 export function validateEnv(
