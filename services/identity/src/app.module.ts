@@ -6,6 +6,7 @@ import { databaseOptions } from './database/database.options';
 import { HealthModule } from './health/health.module';
 import { UsersModule } from './users/user.module';
 import { AuthModule } from './auth/auth.module';
+import { OutboxModule } from './outbox/outbox.module';
 
 @Module({
   imports: [
@@ -21,7 +22,8 @@ import { AuthModule } from './auth/auth.module';
     }),
     HealthModule,
     UsersModule,
-    AuthModule
+    AuthModule,
+    OutboxModule
   ],
 })
 export class AppModule {}

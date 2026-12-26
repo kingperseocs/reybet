@@ -18,3 +18,4 @@ const keyPath = join(mkdtempSync(join(tmpdir(), 'identity-e2e-')), 'jwt_private.
 writeFileSync(keyPath, privateKey, { mode: 0o600 });
 process.env.JWT_PRIVATE_KEY_PATH = keyPath;
 process.env.JWT_KEY_ID = 'kid-e2e';
+process.env.USER_EVENTS_QUEUE_URL = '';

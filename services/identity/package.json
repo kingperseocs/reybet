@@ -24,6 +24,7 @@
     "test:integration": "node --env-file-if-exists=.env --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-integration.json"
   },
   "dependencies": {
+    "@aws-sdk/client-sqs": "^3.1197.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^12.1.2",
     "@nestjs/core": "^11.0.1",
