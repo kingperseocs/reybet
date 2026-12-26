@@ -29,6 +29,16 @@ export class EnvironmentVariables {
   @IsString()
   @IsNotEmpty()
   JWT_KEY_ID!: string;
+
+  @IsString()
+  USER_EVENTS_QUEUE_URL: string = '';
+
+  @IsString()
+  SQS_ENDPOINT: string = '';
+
+  @IsString()
+  @IsNotEmpty()
+  AWS_REGION: string = 'us-east-1';
 }
 
 export function validateEnv(
