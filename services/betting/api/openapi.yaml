@@ -333,7 +333,9 @@ paths:
       summary: Apostar (simple o combinada)
       description: |
         Se envía la cuota que el usuario vio (*snapshot*). Si cambió, responde `409 odds_changed`
-        con las cuotas nuevas y no cobra nada. El monto se descuenta en la misma transacción.
+        con las cuotas nuevas y no cobra nada. El monto se descuenta con las cuotas nuevas y no cobra nada.
+        Si no se pudo confirmar el cobro, responde `202` con la apuesta en `awaiting_payment`:
+        se resolverá sola y su estado se consulta en `GET /bets/me`.
       operationId: placeBet
       security:
         - bearerAuth: []
@@ -446,11 +448,11 @@ paths:
               $ref: "#/components/schemas/RecordResultRequest"
       responses:
         "202":
-          description: Resultado guardado y apuestas encoladas para liquidar.
+          description: Apuesta recibida, con el cobro sin confirmar (estado `awaiting_payment`).
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SettlementReport"
+                $ref: "#/components/schemas/Bet"
         "400":
           description: "`invalid_json` o `missing_score`."
           content:

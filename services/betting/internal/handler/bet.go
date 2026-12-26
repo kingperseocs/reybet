@@ -94,7 +94,10 @@ func (h *BetHandler) PlaceBet(w http.ResponseWriter, r *http.Request) {
 	}
 
 	status := http.StatusCreated
-	if !created {
+	switch {
+	case bet.Status == domain.BetAwaitingPayment:
+		status = http.StatusAccepted // recibida; el cobro todavía no está confirmado
+	case !created:
 		status = http.StatusOK // reintento: la misma apuesta, sin cobrar de nuevo
 	}
 
