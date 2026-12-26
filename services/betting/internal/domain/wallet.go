@@ -29,7 +29,7 @@ var (
 	ErrInvalidAmount       = errors.New("el monto debe ser mayor que cero")
 	ErrDepositLimit        = errors.New("el depósito máximo es de S/ 5 000.00")
 	ErrInvalidIdempotency  = errors.New("la clave de idempotencia es obligatoria (máximo 100 caracteres)")
-	ErrWalletNotFound      = errors.New("billetera no enontrada")
+	ErrWalletNotFound      = errors.New("billetera no encontrada")
 	ErrIdempotencyConflict = errors.New("la clave de idempotencia ya se usó con otros datos")
 	ErrInsufficientFunds   = errors.New("saldo insuficiente")
 	ErrInvalidCursor       = errors.New("cursor inválido")
