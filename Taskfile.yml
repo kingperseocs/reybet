@@ -158,3 +158,10 @@ tasks:
       - go vet ./...
       - go vet -tags=integration ./...
       - task: test
+
+  wallet:worker:
+    desc: Levanta el worker que crea billeteras (lee la cola de usuarios registrados)
+    dir: services/wallet
+    dotenv: [".env"]
+    cmds:
+      - go run ./cmd/worker
