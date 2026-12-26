@@ -4,7 +4,8 @@ import { User } from '../domain/user';
 import { DocumentTakenError, EmailTakenError } from '../domain/users.errors';
 import { UserEntity } from './user.entity';
 import { UserFinder } from '../../auth/application/ports';
-
+import { randomUUID } from 'crypto';
+import { OutboxEntity, USER_REGISTERED } from '../../outbox/outbox.entity';
 
 const PG_UNIQUE_VIOLATION = '23505';
 
@@ -13,7 +14,15 @@ export class TypeOrmUserRepository implements UserRepository, UserFinder {
 
   async create(user: User): Promise<void> {
     try {
-      await this.rows.insert(toRow(user));
+      await this.rows.manager.transaction(async (tx) => {
+        await tx.insert(UserEntity, toRow(user));
+        await tx.insert(OutboxEntity, {
+          id: randomUUID(),
+          type: USER_REGISTERED,
+          payload: { user_id: user.id },
+          createdAt: user.createdAt,
+        });
+      });
     } catch (err) {
       throw translateError(err);
     }
@@ -61,5 +70,8 @@ function translateError(err: unknown): unknown {
 }
 
 function toUser(row: UserEntity): User {
-  return User.restore({ ...row, birthDate: new Date(`${row.birthDate}T00:00:00Z`) });
+  return User.restore({
+    ...row,
+    birthDate: new Date(`${row.birthDate}T00:00:00Z`),
+  });
 }

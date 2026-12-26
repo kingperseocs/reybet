@@ -8,6 +8,7 @@ import {
 } from '../src/users/domain/users.errors';
 import { TypeOrmUserRepository } from '../src/users/infrastructure/typeorm-user.repository';
 import { UserEntity } from '../src/users/infrastructure/user.entity';
+import { OutboxEntity, USER_REGISTERED } from '../src/outbox/outbox.entity';
 
 const NOW = new Date('2026-12-24T12:00:00Z');
 
@@ -53,7 +54,7 @@ describe('TypeOrmUserRepository (integración)', () => {
   });
 
   beforeEach(async () => {
-    await db.query('TRUNCATE users');
+    await db.query('TRUNCATE users, outbox');
   });
 
   afterAll(async () => {
@@ -119,5 +120,41 @@ describe('TypeOrmUserRepository (integración)', () => {
 
     await expect(repo.findByEmail('ana@example.com')).resolves.toEqual(user);
     await expect(repo.findByEmail('nadie@example.com')).resolves.toBeNull();
+  });
+
+  
+  it('guarda, junto con el usuario, el aviso para los demás servicios', async () => {
+    const user = newUser();
+    await repo.create(user);
+
+    const events = await db.getRepository(OutboxEntity).find();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      type: USER_REGISTERED,
+      payload: { user_id: user.id }, // solo el id: ningún dato personal
+      createdAt: NOW,
+      publishedAt: null,
+    });
+  });
+
+  it('si el usuario se rechaza, no queda ningún aviso', async () => {
+    await repo.create(newUser());
+    await expect(repo.create(newUser({ documentNumber: '87654321' }))).rejects.toThrow(
+      EmailTakenError,
+    );
+
+    await expect(db.getRepository(OutboxEntity).count()).resolves.toBe(1); // solo el del primero
+  });
+
+  it('si el aviso no se puede guardar, tampoco se guarda el usuario', async () => {
+    // Restricción imposible de cumplir: simula que falla el segundo INSERT.
+    await db.query('ALTER TABLE outbox ADD CONSTRAINT siempre_falla CHECK (false) NOT VALID');
+    try {
+      await expect(repo.create(newUser())).rejects.toThrow('siempre_falla');
+    } finally {
+      await db.query('ALTER TABLE outbox DROP CONSTRAINT siempre_falla');
+    }
+
+    await expect(db.getRepository(UserEntity).count()).resolves.toBe(0);
   });
 });
