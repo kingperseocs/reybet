@@ -21,10 +21,12 @@ const (
 type BetStatus string
 
 const (
-	BetPending BetStatus = "pending"
-	BetWon     BetStatus = "won"
-	BetLost    BetStatus = "lost"
-	BetVoid    BetStatus = "void"
+	BetAwaitingPayment BetStatus = "awaiting_payment" // guardada, esperando que wallet confirme el cobro
+	BetPending         BetStatus = "pending"          // cobrada, esperando el resultado
+	BetWon             BetStatus = "won"
+	BetLost            BetStatus = "lost"
+	BetVoid            BetStatus = "void"
+	BetRejected        BetStatus = "rejected" // wallet no pudo cobrarla: nunca llegó a jugarse
 )
 
 // Establecemos el mensaje de error

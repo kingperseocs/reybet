@@ -31,7 +31,7 @@ func insertBet(t *testing.T, pool *pgxpool.Pool, userID, walletID, status string
 	}
 	var settledAt *time.Time
 	var payout *int64
-	if status != "pending" {
+	if status != "pending" && status != "awaiting_payment" {
 		now := time.Now()
 		settledAt = &now
 		paid := int64(0) // perdida: se paga 0
@@ -116,14 +116,16 @@ func TestBetPostgres_ListBets_Filtro(t *testing.T) {
 	insertBet(t, pool, userID, walletID, "pending", time.Hour, testPick{match.home, 2_100})
 	insertBet(t, pool, userID, walletID, "won", 2*time.Hour, testPick{match.draw, 3_200})
 	insertBet(t, pool, userID, walletID, "lost", 3*time.Hour, testPick{match.away, 3_500})
+	insertBet(t, pool, userID, walletID, "awaiting_payment", 4*time.Hour, testPick{match.home, 2_100})
+	insertBet(t, pool, userID, walletID, "rejected", 5*time.Hour, testPick{match.home, 2_100})
 
 	tests := []struct {
 		filter domain.BetListFilter
 		want   int
 	}{
-		{domain.BetsAll, 3},
-		{domain.BetsPending, 1},
-		{domain.BetsSettled, 2},
+		{domain.BetsAll, 5},
+		{domain.BetsPending, 2},
+		{domain.BetsSettled, 3},
 	}
 	for _, tt := range tests {
 		tickets, _, err := repo.ListBets(ctx, userID, tt.filter, nil, 20)

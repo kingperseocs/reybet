@@ -15,8 +15,8 @@ WITH page AS (
 	FROM bets
 	WHERE user_id = $1
 		AND ($2::text = ''
-			OR ($2 = 'pending' AND status = 'pending')
-			OR ($2 = 'settled' AND status <> 'pending')) 
+			OR ($2 = 'pending' AND status IN ('awaiting_payment', 'pending'))
+			OR ($2 = 'settled' AND status NOT IN ('awaiting_payment', 'pending')))
 		AND ($3::timestamptz IS NULL OR (placed_at, id) < ($3, $4::uuid))
 	ORDER BY placed_at DESC, id DESC
 	LIMIT $5

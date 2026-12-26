@@ -395,7 +395,7 @@ paths:
         - name: status
           in: query
           required: false
-          description: "Sin el parámetro devuelve todas. `pending`: sin liquidar; `settled`: ya liquidadas."
+          description: "Sin el parámetro devuelve todas. `pending`: abiertas (`awaiting_payment` y `pending`); `settled`: cerradas (`won`, `lost`, `void` y `rejected`)."
           schema:
             type: string
             enum: [pending, settled]
@@ -880,7 +880,10 @@ components:
             $ref: "#/components/schemas/SelectionOdds"
     BetStatus:
       type: string
-      enum: [pending, won, lost, void]
+      description: |
+        `awaiting_payment`: guardada, falta confirmar el cobro. `pending`: cobrada, falta el resultado.
+        `rejected`: no se pudo cobrar, por ejemplo por falta de saldo.
+      enum: [awaiting_payment, pending, won, lost, void, rejected]
     BetConflictError:
       type: object
       required: [error]
