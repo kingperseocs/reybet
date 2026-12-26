@@ -94,3 +94,22 @@ func TestUserHandler_Register_DevuelveTodosLosCampos(t *testing.T) {
 		}
 	}
 }
+
+// Con una fecha mal escrita, el handler debe responder 422 y NO registrar al usuario.
+func TestUserHandler_Register_FechaInvalidaNoRegistra(t *testing.T) {
+	fake := &fakeRegisterer{}
+	h := NewUserHandler(fake, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	body := `{"email": "prueba@example.com", "birth_date": "15/01/1995"}`
+	req := httptest.NewRequest(http.MethodPost, "/users", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+
+	h.Register(rec, req)
+
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("status = %d, se esperaba 422", rec.Code)
+	}
+	if fake.got.Email != "" {
+		t.Error("se registró al usuario a pesar de la fecha inválida")
+	}
+}

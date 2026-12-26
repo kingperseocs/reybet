@@ -2,3 +2,8 @@ bin/
 *.exe
 .env
 keys/
+
+# Node
+node_modules/
+dist/
+coverage/

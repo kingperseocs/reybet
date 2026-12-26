@@ -4,3 +4,5 @@
 CREATE DATABASE betting_test;
 CREATE DATABASE wallet;
 CREATE DATABASE wallet_test;
+CREATE DATABASE identity;
+CREATE DATABASE identity_test;

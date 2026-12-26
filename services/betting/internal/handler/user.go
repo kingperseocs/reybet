@@ -67,7 +67,7 @@ func (h *UserHandler) Register(w http.ResponseWriter, r *http.Request) {
 	birthDate, err := time.Parse(time.DateOnly, req.BirthDate)
 	if err != nil {
 		writeError(w, h.logger, http.StatusUnprocessableEntity, "invalid_birth_date", "birth_date debe tener el formato AAAA-MM-DD")
-
+		return
 	}
 
 	user, err := h.svc.Register(r.Context(), service.RegisterInput{
