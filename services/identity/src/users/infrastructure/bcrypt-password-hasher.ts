@@ -1,11 +1,16 @@
-import { hash } from "bcrypt";
-import { PasswordHasher } from "../application/ports";
+import { compare, hash } from 'bcrypt';
+import { PasswordComparer } from '../../auth/application/ports';
+import { PasswordHasher } from '../application/ports';
 
+export class BcryptPasswordHasher implements PasswordHasher, PasswordComparer {
 
-export class BcryptPasswordHasher implements PasswordHasher {
-    constructor(private readonly cost: number = 12){}
+  constructor(private readonly cost: number = 12) {}
 
-    hash(plain: string): Promise<string> {
-        return hash(plain, this.cost) 
-    }
+  hash(plain: string): Promise<string> {
+    return hash(plain, this.cost);
+  }
+
+  compare(plain: string, hashed: string): Promise<boolean> {
+    return compare(plain, hashed);
+  }
 }

@@ -3,11 +3,12 @@ import { UserRepository } from '../application/ports';
 import { User } from '../domain/user';
 import { DocumentTakenError, EmailTakenError } from '../domain/users.errors';
 import { UserEntity } from './user.entity';
+import { UserFinder } from '../../auth/application/ports';
 
 
 const PG_UNIQUE_VIOLATION = '23505';
 
-export class TypeOrmUserRepository implements UserRepository {
+export class TypeOrmUserRepository implements UserRepository, UserFinder {
   constructor(private readonly rows: Repository<UserEntity>) {}
 
   async create(user: User): Promise<void> {
@@ -16,6 +17,11 @@ export class TypeOrmUserRepository implements UserRepository {
     } catch (err) {
       throw translateError(err);
     }
+  }
+
+  async findByEmail(email: string): Promise<User | null> {
+    const row = await this.rows.findOneBy({ email });
+    return row ? toUser(row) : null;
   }
 }
 
@@ -52,4 +58,8 @@ function translateError(err: unknown): unknown {
     default:
       return err;
   }
+}
+
+function toUser(row: UserEntity): User {
+  return User.restore({ ...row, birthDate: new Date(`${row.birthDate}T00:00:00Z`) });
 }

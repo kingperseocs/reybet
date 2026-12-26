@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { databaseOptions } from '../src/database/database.options';
 import { NewUserParams, User, validateNewUser } from '../src/users/domain/user';
-import { DocumentTakenError, EmailTakenError } from '../src/users/domain/users.errors';
+import {
+  DocumentTakenError,
+  EmailTakenError,
+} from '../src/users/domain/users.errors';
 import { TypeOrmUserRepository } from '../src/users/infrastructure/typeorm-user.repository';
 import { UserEntity } from '../src/users/infrastructure/user.entity';
 
@@ -15,7 +18,9 @@ function testDatabaseUrl(): string {
     throw new Error('TEST_DATABASE_URL es obligatoria');
   }
   if (!new URL(url).pathname.endsWith('_test')) {
-    throw new Error('TEST_DATABASE_URL debe apuntar a una base que termine en _test');
+    throw new Error(
+      'TEST_DATABASE_URL debe apuntar a una base que termine en _test',
+    );
   }
   return url;
 }
@@ -59,7 +64,9 @@ describe('TypeOrmUserRepository (integración)', () => {
     const user = newUser();
     await repo.create(user);
 
-    const row = await db.getRepository(UserEntity).findOneByOrFail({ id: user.id });
+    const row = await db
+      .getRepository(UserEntity)
+      .findOneByOrFail({ id: user.id });
     expect(row).toEqual({
       id: user.id,
       documentType: 'DNI',
@@ -79,17 +86,17 @@ describe('TypeOrmUserRepository (integración)', () => {
   it('rechaza un email repetido', async () => {
     await repo.create(newUser());
 
-    await expect(repo.create(newUser({ documentNumber: '87654321' }))).rejects.toThrow(
-      EmailTakenError,
-    );
+    await expect(
+      repo.create(newUser({ documentNumber: '87654321' })),
+    ).rejects.toThrow(EmailTakenError);
   });
 
   it('rechaza un documento repetido', async () => {
     await repo.create(newUser());
 
-    await expect(repo.create(newUser({ email: 'luis@example.com' }))).rejects.toThrow(
-      DocumentTakenError,
-    );
+    await expect(
+      repo.create(newUser({ email: 'luis@example.com' })),
+    ).rejects.toThrow(DocumentTakenError);
   });
 
   it('con 10 registros simultáneos del mismo email, solo entra uno', async () => {
@@ -104,5 +111,13 @@ describe('TypeOrmUserRepository (integración)', () => {
       expect(r.reason).toBeInstanceOf(EmailTakenError);
     }
     await expect(db.getRepository(UserEntity).count()).resolves.toBe(1);
+  });
+
+  it('encuentra por email un usuario igual al que se guardó', async () => {
+    const user = newUser();
+    await repo.create(user);
+
+    await expect(repo.findByEmail('ana@example.com')).resolves.toEqual(user);
+    await expect(repo.findByEmail('nadie@example.com')).resolves.toBeNull();
   });
 });
