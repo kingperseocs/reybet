@@ -19,6 +19,22 @@ services:
       timeout: 3s
       retries: 10
 
+  mongo:
+    image: mongo:8.0
+    container_name: reybet-mongo
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: reybet
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodata:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   localstack:
     image: localstack/localstack:2026.11.2
     container_name: reybet-localstack
@@ -37,3 +53,4 @@ services:
 
 volumes:
   pgdata:
+  mongodata:

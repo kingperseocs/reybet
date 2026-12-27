@@ -31,6 +31,11 @@ tasks:
     desc: Estado de los contenedores
     cmds:
       - "{{.COMPOSE}} ps"
+  mongo:shell:
+    desc: Abre la consola de MongoDB (mongosh)
+    interactive: true
+    cmds:
+      - "{{.COMPOSE}} exec mongo sh -c 'mongosh --quiet -u $MONGO_INITDB_ROOT_USERNAME -p $MONGO_INITDB_ROOT_PASSWORD'"
   
   # ---------------- Contratos gRPC ----------------
   proto:lint:
