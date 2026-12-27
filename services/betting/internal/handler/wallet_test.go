@@ -36,7 +36,7 @@ func (f *fakeWalletService) Withdraw(ctx context.Context, userID, walletID strin
 }
 
 func (f *fakeWalletService) MyWallet(ctx context.Context, userID string) (domain.Wallet, error) {
-	return domain.Wallet{}, nil
+	return domain.Wallet{}, f.err
 }
 
 func (f *fakeWalletService) MyTransactions(ctx context.Context, userID, cursor string, limit int) ([]domain.WalletTransaction, string, error) {

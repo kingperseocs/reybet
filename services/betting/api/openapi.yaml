@@ -176,6 +176,8 @@ paths:
           $ref: "#/components/responses/WalletNotFound"
         "500":
           $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/WalletUnavailable"
 
   /wallets/{id}/deposits:
     post:
@@ -222,6 +224,8 @@ paths:
                 $ref: "#/components/schemas/Error"
         "500":
           $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/WalletUnavailable"
 
   /wallets/{id}/withdrawals:
     post:
@@ -268,6 +272,8 @@ paths:
                 $ref: "#/components/schemas/Error"
         "500":
           $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/WalletUnavailable"
 
   /wallets/me/transactions:
     get:
@@ -295,6 +301,8 @@ paths:
           $ref: "#/components/responses/WalletNotFound"
         "500":
           $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/WalletUnavailable"
 
   /events:
     get:
@@ -567,6 +575,12 @@ components:
             $ref: "#/components/schemas/Error"
     InvalidPagination:
       description: "`invalid_limit` o `invalid_cursor`."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    WalletUnavailable:
+      description: "`wallet_unavailable`: el servicio de billeteras no responde. Se puede reintentar."
       content:
         application/json:
           schema:
