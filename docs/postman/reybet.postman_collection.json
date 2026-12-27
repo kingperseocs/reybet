@@ -100,9 +100,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/users",
+              "raw": "{{identityUrl}}/users",
               "host": [
-                "{{baseUrl}}"
+                "{{identityUrl}}"
               ],
               "path": [
                 "users"
@@ -160,9 +160,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/auth/login",
+              "raw": "{{identityUrl}}/auth/login",
               "host": [
-                "{{baseUrl}}"
+                "{{identityUrl}}"
               ],
               "path": [
                 "auth",
@@ -928,10 +928,14 @@
       ]
     }
   ],
-  "variable": [
+    "variable": [
     {
       "key": "baseUrl",
       "value": "http://localhost:8080"
+    },
+    {
+      "key": "identityUrl",
+      "value": "http://localhost:3000"
     },
     {
       "key": "adminKey",

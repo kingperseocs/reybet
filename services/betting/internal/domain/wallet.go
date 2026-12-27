@@ -33,6 +33,7 @@ var (
 	ErrIdempotencyConflict = errors.New("la clave de idempotencia ya se usó con otros datos")
 	ErrInsufficientFunds   = errors.New("saldo insuficiente")
 	ErrInvalidCursor       = errors.New("cursor inválido")
+	ErrWalletUnavailable   = errors.New("el servicio de billeteras no está disponible")
 )
 
 // Wallet es la billetera de un usuario. Los montos van en céntimos.

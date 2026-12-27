@@ -27,6 +27,11 @@ type scriptFake struct {
 
 	// Credit
 	creditCalled bool
+	gotCredit    *walletv1.CreditRequest
+	creditErr    error
+
+	gotDebit *walletv1.DebitRequest
+	debitErr error
 
 	// ListTransactions
 	gotList  *walletv1.ListTransactionsRequest
@@ -41,9 +46,21 @@ func (f *scriptFake) GetWallet(_ context.Context, _ *walletv1.GetWalletRequest) 
 	return &walletv1.GetWalletResponse{Wallet: &walletv1.Wallet{Id: "w-ana"}}, nil
 }
 
-func (f *scriptFake) Credit(_ context.Context, _ *walletv1.CreditRequest) (*walletv1.CreditResponse, error) {
+func (f *scriptFake) Credit(_ context.Context, req *walletv1.CreditRequest) (*walletv1.CreditResponse, error) {
 	f.creditCalled = true
+	f.gotCredit = req
+	if f.creditErr != nil {
+		return nil, f.creditErr
+	}
 	return &walletv1.CreditResponse{Transaction: &walletv1.Transaction{Id: "tx-1"}}, nil
+}
+
+func (f *scriptFake) Debit(_ context.Context, req *walletv1.DebitRequest) (*walletv1.DebitResponse, error) {
+	f.gotDebit = req
+	if f.debitErr != nil {
+		return nil, f.debitErr
+	}
+	return &walletv1.DebitResponse{Transaction: &walletv1.Transaction{Id: "tx-1"}}, nil
 }
 
 func (f *scriptFake) ListTransactions(_ context.Context, req *walletv1.ListTransactionsRequest) (*walletv1.ListTransactionsResponse, error) {

@@ -21,23 +21,26 @@ const (
 type BetStatus string
 
 const (
-	BetPending BetStatus = "pending"
-	BetWon     BetStatus = "won"
-	BetLost    BetStatus = "lost"
-	BetVoid    BetStatus = "void"
+	BetAwaitingPayment BetStatus = "awaiting_payment" // guardada, esperando que wallet confirme el cobro
+	BetPending         BetStatus = "pending"          // cobrada, esperando el resultado
+	BetWon             BetStatus = "won"
+	BetLost            BetStatus = "lost"
+	BetVoid            BetStatus = "void"
+	BetRejected        BetStatus = "rejected" // wallet no pudo cobrarla: nunca llegó a jugarse
 )
 
 // Establecemos el mensaje de error
 var (
-	ErrStakeTooLow       = errors.New("el monto mínimo de apuesta es S/ 1.00")
-	ErrStakeTooHigh      = errors.New("el monto máximo de apuesta es S/ 5 0000.00")
-	ErrNoSelections      = errors.New("la apuesta debe tener al menos una selección")
-	ErrTooManySelections = errors.New("una combinada puede tener como máximo 10 selecciones")
-	ErrSameEventInCombo  = errors.New("no se pueden combinar dos selecciones del mismo partido")
-	ErrInvalidOdds       = errors.New("cuato inválida")
-	ErrOddsTooHigh       = errors.New("la cuota total supera el máximo permitido ")
-	ErrSelectionNotFound = errors.New("selección no encontrada")
-	ErrSelectionClosed   = errors.New("la selección ya no acepta apuestas")
+	ErrStakeTooLow           = errors.New("el monto mínimo de apuesta es S/ 1.00")
+	ErrStakeTooHigh          = errors.New("el monto máximo de apuesta es S/ 5 0000.00")
+	ErrNoSelections          = errors.New("la apuesta debe tener al menos una selección")
+	ErrTooManySelections     = errors.New("una combinada puede tener como máximo 10 selecciones")
+	ErrSameEventInCombo      = errors.New("no se pueden combinar dos selecciones del mismo partido")
+	ErrInvalidOdds           = errors.New("cuato inválida")
+	ErrOddsTooHigh           = errors.New("la cuota total supera el máximo permitido ")
+	ErrSelectionNotFound     = errors.New("selección no encontrada")
+	ErrSelectionClosed       = errors.New("la selección ya no acepta apuestas")
+	ErrBetNotAwaitingPayment = errors.New("la apuesta no está esperando un pago")
 )
 
 // BetPick e sloq ue elige el usuario: una selección y la cuota que vio en pantanlla
@@ -66,6 +69,13 @@ type BetSelection struct {
 	SelectionID string
 	EventID     string
 	OddsMilli   int64
+}
+
+type UnpaidBet struct {
+	ID           string
+	UserID       string
+	StakeCents   int64
+	MatchStarted bool // algún partido ya empezó o se canceló: la apuesta ya no puede aceptarse
 }
 
 // Bet es una apuesta simple (una selección) o combinada (varias).

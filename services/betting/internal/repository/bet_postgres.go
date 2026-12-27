@@ -33,7 +33,7 @@ FOR UPDATE
 `
 
 const findBetByKeySQL = `
-SELECT id, user_id, wallet_id, stake_cents, total_odds_milli, potential_return_cents,
+SELECT id, user_id, COALESCE(wallet_id::text, ''), stake_cents, total_odds_milli, potential_return_cents,
 status, idempotency_key, placed_at
 FROM bets
 WHERE user_id = $1 AND idempotency_key = $2
@@ -260,7 +260,7 @@ func samePicks(saved []domain.BetSelection, picks []domain.BetPick) bool {
 	}
 	for _, p := range picks {
 		if !ids[p.SelectionID] {
-
+			return false
 		}
 	}
 	return true

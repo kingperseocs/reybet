@@ -191,6 +191,12 @@ func TestBetPostgres_Idempotencia(t *testing.T) {
 	if !errors.Is(err, domain.ErrIdempotencyConflict) {
 		t.Errorf("error = %v, se esperaba ErrIdempotencyConflict", err)
 	}
+	// Misma clave con otra selección: también es conflicto.
+	other := []domain.BetPick{{SelectionID: match.draw, OddsMilli: 3_200}}
+	_, _, err = repo.PlaceBet(ctx, userID, 2_000, other, "apuesta-1")
+	if !errors.Is(err, domain.ErrIdempotencyConflict) {
+		t.Errorf("otra selección: error = %v, se esperaba ErrIdempotencyConflict", err)
+	}
 }
 
 func TestBetPostgres_SeleccionNoDisponible(t *testing.T) {

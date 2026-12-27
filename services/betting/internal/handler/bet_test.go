@@ -17,6 +17,7 @@ import (
 type fakeBetService struct {
 	created bool
 	err     error
+	status  domain.BetStatus
 
 	gotUserID string
 	gotStake  int64
@@ -29,12 +30,16 @@ func (f *fakeBetService) PlaceBet(ctx context.Context, userID string, stakeCents
 	if f.err != nil {
 		return domain.Bet{}, false, f.err
 	}
+	status := f.status
+	if status == "" {
+		status = domain.BetPending
+	}
 	return domain.Bet{
 		ID:                   "bet-1",
 		StakeCents:           stakeCents,
 		TotalOddsMilli:       2_100,
 		PotentialReturnCents: 4_200,
-		Status:               domain.BetPending,
+		Status:               status,
 		Selections:           []domain.BetSelection{{SelectionID: "sel-1", OddsMilli: 2_100}},
 	}, f.created, nil
 }
@@ -88,6 +93,27 @@ func TestBetHandler_PlaceBet(t *testing.T) {
 				t.Errorf("code = %q, se esperaba %q", body.Error.Code, tt.wantCode)
 			}
 		})
+	}
+}
+
+// Si wallet no confirmó el cobro, la respuesta es 202: ni éxito (201) ni error (500).
+func TestBetHandler_PlaceBet_CobroSinConfirmar(t *testing.T) {
+	discard := slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	for _, created := range []bool{true, false} { // la apuesta nueva y su reintento
+		h := NewBetHandler(&fakeBetService{created: created, status: domain.BetAwaitingPayment}, discard)
+		req := httptest.NewRequest(http.MethodPost, "/bets", strings.NewReader(`{"stake_cents":2000,"selections":[]}`))
+		req = req.WithContext(context.WithValue(req.Context(), userIDKey{}, "ana-id"))
+		rec := httptest.NewRecorder()
+		h.PlaceBet(rec, req)
+
+		var body betResponse
+		if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+			t.Fatalf("leer respuesta: %v", err)
+		}
+		if rec.Code != http.StatusAccepted || body.Status != "awaiting_payment" {
+			t.Errorf("created = %v: status = %d, estado = %q; se esperaba 202 y awaiting_payment", created, rec.Code, body.Status)
+		}
 	}
 }
 

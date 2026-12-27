@@ -119,7 +119,9 @@ func run(logger *slog.Logger) error {
 	authHandler := handler.NewAuthHanlder(authService, logger)
 
 	// Interruptor Strangler: Postgres local (por defecto) o servicio wallet por gRPC.
+	betRepo := repository.NewBetPostgres(pool)
 	var walletRepo service.WalletRepository = repository.NewWalletPostgres(pool)
+	var bets service.BetRepository = betRepo
 	if walletAddr != "" {
 		conn, err := grpc.NewClient(walletAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 		if err != nil {
@@ -130,7 +132,9 @@ func run(logger *slog.Logger) error {
 				logger.Error("cerrar conexión con wallet", "error", err)
 			}
 		}()
-		walletRepo = walletgrpc.New(conn)
+		walletClient := walletgrpc.New(conn)
+		walletRepo = walletClient
+		bets = service.NewBetSaga(betRepo, walletClient, logger)
 		logger.Info("billeteras vía servicio wallet (gRPC)", "addr", walletAddr)
 	} else {
 		logger.Info("billeteras vía PostgreSQL local")
@@ -138,8 +142,7 @@ func run(logger *slog.Logger) error {
 	walletService := service.NewWalletService(walletRepo)
 	walletHandler := handler.NewWalletHandler(walletService, logger)
 
-	betRepo := repository.NewBetPostgres(pool)
-	betService := service.NewBetService(betRepo)
+	betService := service.NewBetService(bets)
 	betHandler := handler.NewBetHandler(betService, logger)
 
 	eventRepo := repository.NewEventPostgres(pool)

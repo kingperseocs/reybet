@@ -2,7 +2,6 @@ package walletgrpc
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -23,7 +22,7 @@ const defaultTimeout = 3 * time.Second
 const maxPageSize = 100
 
 // ErrWalletUnavailable indica que no se pudo hablar con el servicio wallet.
-var ErrWalletUnavailable = errors.New("el servicio de billeteras no está disponible")
+var ErrWalletUnavailable = domain.ErrWalletUnavailable
 
 // Client implementa service.WalletRepository llamando al servicio wallet por gRPC.
 type Client struct {

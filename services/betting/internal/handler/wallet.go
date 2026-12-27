@@ -132,9 +132,18 @@ func (h *WalletHandler) writeMovementError(w http.ResponseWriter, err error) {
 	case errors.Is(err, domain.ErrInvalidIdempotency):
 		writeError(w, h.logger, http.StatusUnprocessableEntity, "invalid_idempotency_key", err.Error())
 	default:
-		h.logger.Error("movimiento falló", "error", err)
-		writeError(w, h.logger, http.StatusInternalServerError, "internal_error", "ocurrió un error interno, intenta más tarde")
+		h.writeFailure(w, "movimiento falló", err)
 	}
+}
+
+func (h *WalletHandler) writeFailure(w http.ResponseWriter, msg string, err error) {
+	if errors.Is(err, domain.ErrWalletUnavailable) {
+		h.logger.Warn(msg, "error", err)
+		writeError(w, h.logger, http.StatusServiceUnavailable, "wallet_unavailable", "tu billetera no está disponible, intenta en un momento")
+		return
+	}
+	h.logger.Error(msg, "error", err)
+	writeError(w, h.logger, http.StatusInternalServerError, "internal_error", "ocurrió un error interno, intenta más tarde")
 }
 
 type walletResponse struct {
@@ -160,8 +169,7 @@ func (h *WalletHandler) Me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		h.logger.Error("consulta de billetera falló", "error", err)
-		writeError(w, h.logger, http.StatusInternalServerError, "internal_error", "ocurrió un error interno, intenta más tarde")
+		h.writeFailure(w, "consulta de billetera falló", err)
 		return
 	}
 
@@ -213,8 +221,7 @@ func (h *WalletHandler) MyTransactions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		h.logger.Error("historial falló", "error", err)
-		writeError(w, h.logger, http.StatusInternalServerError, "internal_error", "ocurrió un error interno, intenta más tarde")
+		h.writeFailure(w, "historial falló", err)
 		return
 	}
 
