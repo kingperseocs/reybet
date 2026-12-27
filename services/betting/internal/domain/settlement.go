@@ -16,6 +16,13 @@ type SettlementReport struct {
 	FailedToSend []string // ids que no se pudieron enviar (reenviar el resultado las reintenta)
 }
 
+// SettlementPlan es lo que hay que hacer para cerrar una apuesta.
+type SettlementPlan struct {
+	UserID     string // a quién se le paga
+	Settlement Settlement
+	Ready      bool // false: ya se cerró antes, o todavía falta algún partido
+}
+
 const (
 	SelectionPending SelectionResult = "pending"
 	SelectionWon     SelectionResult = "won"
