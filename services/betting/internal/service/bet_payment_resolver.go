@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/kingperseocs/reybet/services/betting/internal/domain"
 	"log/slog"
+	"time"
 )
 
 type UnpaidBets interface {
@@ -27,6 +28,22 @@ type PaymentResolver struct {
 
 func NewPaymentResolver(bets UnpaidBets, wallet StakeWallet, logger *slog.Logger) *PaymentResolver {
 	return &PaymentResolver{bets: bets, wallet: wallet, logger: logger}
+}
+
+func (r *PaymentResolver) Run(ctx context.Context, interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	for {
+		if err := r.ResolveAll(ctx); err != nil && ctx.Err() == nil {
+			r.logger.Warn("cobros sin resolver, se reintentará", "error", err)
+		}
+		select {
+		case <-ticker.C:
+		case <-ctx.Done():
+			return
+		}
+	}
 }
 
 func (r *PaymentResolver) ResolveAll(ctx context.Context) error {

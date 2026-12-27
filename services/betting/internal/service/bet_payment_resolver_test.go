@@ -7,15 +7,17 @@ import (
 	"log/slog"
 	"slices"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/kingperseocs/reybet/services/betting/internal/domain"
 )
 
-// fakeResolverDeps hace de base y de wallet, y anota en orden lo que le piden.
 type fakeResolverDeps struct {
-	queue     []domain.UnpaidBet // apuestas por revisar
+	queue     []domain.UnpaidBet
 	chargeErr error
 	refundErr error
+	failOnce  bool
 	calls     []string
 }
 
@@ -30,6 +32,10 @@ func (f *fakeResolverDeps) ClaimUnpaid(context.Context) (domain.UnpaidBet, bool,
 
 func (f *fakeResolverDeps) ChargeStake(_ context.Context, _, betID string, _ int64) error {
 	f.calls = append(f.calls, "cobrar "+betID)
+	if f.failOnce {
+		f.failOnce = false
+		return errors.New("wallet caído")
+	}
 	return f.chargeErr
 }
 
@@ -109,4 +115,22 @@ func TestPaymentResolver_VariasApuestas(t *testing.T) {
 	if want := []string{"cobrar b1"}; !slices.Equal(deps.calls, want) {
 		t.Errorf("pasos = %q, se esperaban %q", deps.calls, want)
 	}
+}
+
+func TestPaymentResolver_Run(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		deps := &fakeResolverDeps{
+			queue:    []domain.UnpaidBet{{ID: "b1"}, {ID: "b1"}}, // la misma apuesta, una vez por vuelta
+			failOnce: true,
+		}
+		resolver := NewPaymentResolver(deps, deps, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		resolver.Run(ctx, 10*time.Second) // termina solo cuando vence ctx
+
+		if want := []string{"cobrar b1", "cobrar b1", "aceptar b1"}; !slices.Equal(deps.calls, want) {
+			t.Errorf("pasos = %q, se esperaban %q", deps.calls, want)
+		}
+	})
 }
