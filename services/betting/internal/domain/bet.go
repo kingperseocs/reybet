@@ -71,6 +71,13 @@ type BetSelection struct {
 	OddsMilli   int64
 }
 
+type UnpaidBet struct {
+	ID           string
+	UserID       string
+	StakeCents   int64
+	MatchStarted bool // algún partido ya empezó o se canceló: la apuesta ya no puede aceptarse
+}
+
 // Bet es una apuesta simple (una selección) o combinada (varias).
 type Bet struct {
 	ID                   string

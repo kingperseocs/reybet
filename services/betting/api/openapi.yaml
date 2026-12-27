@@ -333,7 +333,8 @@ paths:
       summary: Apostar (simple o combinada)
       description: |
         Se envía la cuota que el usuario vio (*snapshot*). Si cambió, responde `409 odds_changed`
-        con las cuotas nuevas y no cobra nada. El monto se descuenta con las cuotas nuevas y no cobra nada.
+        con las cuotas nuevas y no cobra nada.
+
         Si no se pudo confirmar el cobro, responde `202` con la apuesta en `awaiting_payment`:
         se resolverá sola y su estado se consulta en `GET /bets/me`.
       operationId: placeBet
@@ -348,14 +349,20 @@ paths:
             schema:
               $ref: "#/components/schemas/PlaceBetRequest"
       responses:
+        "200":
+          description: "Reintento con la misma `Idempotency-Key`: devuelve la apuesta original sin cobrar de nuevo."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bet"
         "201":
           description: Apuesta registrada (estado `pending`).
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Bet"
-        "200":
-          description: "Reintento con la misma `Idempotency-Key`: devuelve la apuesta original sin cobrar de nuevo."
+        "202":
+          description: Apuesta recibida, con el cobro sin confirmar (estado `awaiting_payment`).
           content:
             application/json:
               schema:
@@ -448,11 +455,11 @@ paths:
               $ref: "#/components/schemas/RecordResultRequest"
       responses:
         "202":
-          description: Apuesta recibida, con el cobro sin confirmar (estado `awaiting_payment`).
+          description: Resultado guardado y apuestas encoladas para liquidar.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Bet"
+                $ref: "#/components/schemas/SettlementReport"
         "400":
           description: "`invalid_json` o `missing_score`."
           content:

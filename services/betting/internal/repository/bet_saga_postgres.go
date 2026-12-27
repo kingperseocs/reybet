@@ -28,6 +28,29 @@ const markBetRejectedSQL = `
 UPDATE bets SET status = 'rejected', settled_at = now(), payout_cents = 0
 WHERE id = $1 AND status = 'awaiting_payment'`
 
+// claimUnpaidBetSQL toma UNA apuesta sin confirmar y la reserva por un minuto.
+//   - FOR UPDATE SKIP LOCKED: si otra copia del proceso está tomando una, se salta esa fila.
+//   - payment_retry_at + 1 minuto: nadie más la toma mientras se resuelve, y si el
+//     proceso se cae a la mitad, vuelve a estar disponible sola.
+const claimUnpaidBetSQL = `
+UPDATE bets b
+SET payment_retry_at = now() + interval '1 minute'
+WHERE b.id = (
+	SELECT id FROM bets
+	WHERE status = 'awaiting_payment' AND payment_retry_at <= now()
+	ORDER BY payment_retry_at
+	LIMIT 1
+	FOR UPDATE SKIP LOCKED
+)
+RETURNING b.id, b.user_id, b.stake_cents, EXISTS (
+	SELECT 1
+	FROM bet_selections bs
+	JOIN selections s ON s.id = bs.selection_id
+	JOIN markets m    ON m.id = s.market_id
+	JOIN events e     ON e.id = m.event_id
+	WHERE bs.bet_id = b.id AND (e.status <> 'scheduled' OR e.starts_at <= now())
+)`
+
 // CreateAwaiting guarda una apuesta SIN cobrarla (estado awaiting_payment).
 // Si la clave ya se usó con los mismos datos, devuelve la original con created = false.
 func (r *BetPostgres) CreateAwaiting(
@@ -104,6 +127,20 @@ func (r *BetPostgres) MarkPaid(ctx context.Context, betID string) error {
 // MarkRejected cierra la apuesta: wallet no pudo cobrarla.
 func (r *BetPostgres) MarkRejected(ctx context.Context, betID string) error {
 	return r.resolvePayment(ctx, markBetRejectedSQL, betID)
+}
+
+// ClaimUnpaid reserva la apuesta sin confirmar que lleva más tiempo esperando.
+// Devuelve false si no hay ninguna por revisar.
+func (r *BetPostgres) ClaimUnpaid(ctx context.Context) (domain.UnpaidBet, bool, error) {
+	var bet domain.UnpaidBet
+	err := r.pool.QueryRow(ctx, claimUnpaidBetSQL).Scan(&bet.ID, &bet.UserID, &bet.StakeCents, &bet.MatchStarted)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.UnpaidBet{}, false, nil
+	}
+	if err != nil {
+		return domain.UnpaidBet{}, false, fmt.Errorf("reservar apuesta sin confirmar: %w", err)
+	}
+	return bet, true, nil
 }
 
 func (r *BetPostgres) resolvePayment(ctx context.Context, sql, betID string) error {
