@@ -1,3 +1,6 @@
+// El worker liquida apuestas: lee mensajes de SQS, paga los premios y anota el resultado.
+// También resuelve las apuestas cuyo cobro quedó sin confirmar.
+// Es un programa aparte de la API: se ejecuta con "go run ./cmd/worker".
 package main
 
 import (
@@ -26,6 +29,12 @@ import (
 
 // paymentCheckInterval es cada cuánto se buscan apuestas con el cobro sin confirmar.
 const paymentCheckInterval = 10 * time.Second
+
+// betSettler liquida una apuesta. Hay dos versiones: con la billetera local
+// (repository.SettlementPostgres) o con el servicio wallet (service.BetSettler).
+type betSettler interface {
+	SettleBet(ctx context.Context, betID string) (domain.Settlement, error)
+}
 
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
@@ -74,11 +83,37 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
+	// 4. Interruptor Strangler, igual que en la API: billetera local (por defecto) o servicio wallet.
 	settlements := repository.NewSettlementPostgres(pool)
+	var settler betSettler = settlements
+	if walletAddr := os.Getenv("WALLET_SERVICE_ADDR"); walletAddr != "" {
+		conn, err := grpc.NewClient(walletAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+		if err != nil {
+			return fmt.Errorf("crear cliente gRPC de wallet: %w", err)
+		}
+		defer func() {
+			if err := conn.Close(); err != nil {
+				logger.Error("cerrar conexión con wallet", "error", err)
+			}
+		}()
+		walletClient := walletgrpc.New(conn)
+		settler = service.NewBetSettler(settlements, walletClient)
 
-	// 4. Qué hacer con cada mensaje: liquidar la apuesta (el mismo SettleBet de la Fase 2).
+		// En paralelo con la cola: resolver los cobros sin confirmar.
+		var wg sync.WaitGroup
+		defer wg.Wait() // al apagar, espera a que termine antes de cerrar la conexión
+		wg.Go(func() {
+			resolver := service.NewPaymentResolver(repository.NewBetPostgres(pool), walletClient, logger)
+			resolver.Run(ctx, paymentCheckInterval)
+		})
+		logger.Info("premios y cobros vía servicio wallet (gRPC)", "addr", walletAddr)
+	} else {
+		logger.Info("premios vía PostgreSQL local")
+	}
+
+	// 5. Qué hacer con cada mensaje: liquidar la apuesta.
 	handler := func(ctx context.Context, msg queue.SettleBetMessage) error {
-		result, err := settlements.SettleBet(ctx, msg.BetID)
+		result, err := settler.SettleBet(ctx, msg.BetID)
 		if err != nil {
 			if errors.Is(err, domain.ErrBetNotFound) {
 				// La apuesta no existe: reintentar no sirve, que el consumer lo descarte.
@@ -88,27 +123,6 @@ func run(logger *slog.Logger) error {
 		}
 		logger.Info("apuesta procesada", "bet_id", msg.BetID, "status", result.Status, "payout_cents", result.PayoutCents)
 		return nil
-	}
-
-	// 5. Resolver cobros sin confirmar, en paralelo con la cola.
-	// Solo hace falta si las apuestas se cobran en el servicio wallet.
-	var wg sync.WaitGroup
-	defer wg.Wait() // al apagar, espera a que termine
-	if walletAddr := os.Getenv("WALLET_SERVICE_ADDR"); walletAddr != "" {
-		conn, err := grpc.NewClient(walletAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
-		if err != nil {
-			return fmt.Errorf("crear cliente gRPC de wallet: %w", err)
-		}
-		wg.Go(func() {
-			defer func() {
-				if err := conn.Close(); err != nil {
-					logger.Error("cerrar conexión con wallet", "error", err)
-				}
-			}()
-			resolver := service.NewPaymentResolver(repository.NewBetPostgres(pool), walletgrpc.New(conn), logger)
-			resolver.Run(ctx, paymentCheckInterval)
-		})
-		logger.Info("revisando cobros sin confirmar", "wallet", walletAddr, "cada", paymentCheckInterval.String())
 	}
 
 	// 6. Arrancar. Run bloquea hasta Ctrl+C y luego espera a los workers.
