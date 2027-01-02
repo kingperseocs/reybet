@@ -4,6 +4,8 @@ go 1.26.3
 
 require github.com/google/uuid v1.6.0
 
+require github.com/joho/godotenv v1.5.1
+
 require (
 	github.com/klauspost/compress v1.20.3 // indirect
 	github.com/xdg-go/scram v1.4.0 // indirect

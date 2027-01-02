@@ -99,6 +99,12 @@ tasks:
       - go test -tags=integration -count=1 -v ./internal/repository/...
 
     # ---------------- Servicio catalog ----------------
+  catalog:run:
+    desc: Levanta la API de catalog (puerto 8081)
+    dir: services/catalog
+    dotenv: [".env"]
+    cmds:
+      - go run ./cmd/server
   catalog:test:
     desc: Tests unitarios de catalog
     dir: services/catalog
@@ -111,7 +117,7 @@ tasks:
     dotenv: [".env"]
     cmds:
       - go test -tags=integration -count=1 -v ./internal/repository/...
-      
+
   # ---------------- Migraciones ----------------
   migrate:create:
     desc: "Crea una migración nueva. Uso: task migrate:create -- nombre"
