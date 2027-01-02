@@ -82,7 +82,7 @@ func (r *EventMongo) ListUpcoming(ctx context.Context, now time.Time, limit int)
 
 	var docs []eventDoc
 	if err := cursor.All(ctx, &docs); err != nil {
-		return nil, fmt.Errorf("lerr partidos: %w", err)
+		return nil, fmt.Errorf("leer partidos: %w", err)
 	}
 
 	events := make([]domain.Event, 0, len(docs))
