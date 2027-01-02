@@ -98,6 +98,20 @@ tasks:
     cmds:
       - go test -tags=integration -count=1 -v ./internal/repository/...
 
+    # ---------------- Servicio catalog ----------------
+  catalog:test:
+    desc: Tests unitarios de catalog
+    dir: services/catalog
+    cmds:
+      - go test -count=1 -v ./...
+
+  catalog:test:integration:
+    desc: Tests de integración de catalog contra MongoDB (base catalog_test)
+    dir: services/catalog
+    dotenv: [".env"]
+    cmds:
+      - go test -tags=integration -count=1 -v ./internal/repository/...
+      
   # ---------------- Migraciones ----------------
   migrate:create:
     desc: "Crea una migración nueva. Uso: task migrate:create -- nombre"
