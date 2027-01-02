@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 
 	"github.com/kingperseocs/reybet/services/catalog/internal/handler"
 	"github.com/kingperseocs/reybet/services/catalog/internal/platform/mongodb"
+	"github.com/kingperseocs/reybet/services/catalog/internal/platform/queue"
 	"github.com/kingperseocs/reybet/services/catalog/internal/repository"
 	"github.com/kingperseocs/reybet/services/catalog/internal/service"
 )
@@ -24,6 +26,7 @@ import (
 const (
 	databaseName    = "catalog"
 	defaultAddr     = ":8081"
+	defaultRegion   = "us-east-1"
 	minAdminKeyLen  = 32
 	shutdownTimeout = 15 * time.Second
 )
@@ -79,12 +82,48 @@ func run(logger *slog.Logger) (err error) {
 	eventHandler := handler.NewEventHandler(service.NewEventService(eventRepo), logger)
 	requireAdmin := handler.RequireAdminKey(adminKey, logger)
 
+	stopRelay, err := startRelay(ctx, eventRepo, logger)
+	if err != nil {
+		return err
+	}
+	// Los defer se ejecutan al revés: primero se detiene el relay y después se cierra MongoDB.
+	defer stopRelay()
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", handler.Health(logger))
 	mux.HandleFunc("GET /events", eventHandler.List)
 	mux.Handle("POST /events", requireAdmin(http.HandlerFunc(eventHandler.Create)))
 
 	return serve(ctx, addr, mux, logger)
+}
+
+// startRelay enciende en segundo plano el envío de avisos. Devuelve una función que lo apaga y lo espera.
+func startRelay(ctx context.Context, events service.UnpublishedEvents, logger *slog.Logger) (func(), error) {
+	queueURL := os.Getenv("MATCH_EVENTS_QUEUE_URL")
+	if queueURL == "" {
+		logger.Warn("MATCH_EVENTS_QUEUE_URL vacía: los avisos de partidos quedan pendientes")
+		return func() {}, nil
+	}
+	region := os.Getenv("AWS_REGION")
+	if region == "" {
+		region = defaultRegion
+	}
+
+	client, err := queue.NewSQSClient(ctx, queue.Config{Region: region, Endpoint: os.Getenv("SQS_ENDPOINT")})
+	if err != nil {
+		return nil, err
+	}
+	relay := service.NewEventRelay(events, queue.NewMatchPublisher(client, queueURL), logger)
+
+	relayCtx, cancel := context.WithCancel(ctx)
+	var wg sync.WaitGroup
+	wg.Go(func() { relay.Run(relayCtx) })
+	logger.Info("relay de avisos iniciado")
+
+	return func() {
+		cancel()
+		wg.Wait()
+	}, nil
 }
 
 // serve atiende peticiones hasta que llega Ctrl+C, y deja terminar las que están en curso.
