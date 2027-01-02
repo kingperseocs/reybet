@@ -13,15 +13,15 @@ import (
 )
 
 type eventDoc struct {
-	ID        string      `bson:"_id"`
-	HomeTeam  string      `bson:"home_team"`
-	AwayTeam  string      `bson:"away_team"`
-	StartsAt  time.Time   `bson:"starts_at"`
-	Status    string      `bson:"status"`
-	Markets   []marketDoc `bson:"markets"`
-	CreatedAt time.Time   `bson:"created_at"`
+	ID          string      `bson:"_id"`
+	HomeTeam    string      `bson:"home_team"`
+	AwayTeam    string      `bson:"away_team"`
+	StartsAt    time.Time   `bson:"starts_at"`
+	Status      string      `bson:"status"`
+	Markets     []marketDoc `bson:"markets"`
+	CreatedAt   time.Time   `bson:"created_at"`
+	PublishedAt *time.Time  `bson:"published_at"`
 }
-
 type marketDoc struct {
 	ID         string         `bson:"id"`
 	Type       string         `bson:"type"`
@@ -45,12 +45,18 @@ func NewEventMongo(db *mongo.Database) *EventMongo {
 }
 
 func (r *EventMongo) EnsureIndexes(ctx context.Context) error {
-	_, err := r.events.Indexes().CreateOne(ctx, mongo.IndexModel{
-		Keys:    bson.D{{Key: "status", Value: 1}, {Key: "starts_at", Value: 1}, {Key: "_id", Value: 1}},
-		Options: options.Index().SetName("events_upcoming_idx"),
+	_, err := r.events.Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{
+			Keys:    bson.D{{Key: "status", Value: 1}, {Key: "starts_at", Value: 1}, {Key: "_id", Value: 1}},
+			Options: options.Index().SetName("events_upcoming_idx"),
+		},
+		{
+			Keys:    bson.D{{Key: "published_at", Value: 1}, {Key: "created_at", Value: 1}},
+			Options: options.Index().SetName("events_unpublished_idx"),
+		},
 	})
 	if err != nil {
-		return fmt.Errorf("crear índice de partidos: %w", err)
+		return fmt.Errorf("crear índices de partidos: %w", err)
 	}
 	return nil
 }
